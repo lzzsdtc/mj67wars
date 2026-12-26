@@ -8,7 +8,7 @@ function gotoIntro(){state='intro';introT=0;}
 function beginLevel(skipIntroCut){
   const L=LEVELS[levelIdx];levelStartScore=score;overReason='normal';
   const en=player?player.energy:0;player=newPlayer(Math.max(30,en),L.hero||'amj');
-  if(L.giantMode){player.hp=2500;player.maxHp=2500;player.scale=1.9;player.hasPei=true;player.giantMode=true;}
+  if(L.giantMode){const ghp=Math.round(2500*sDiff().pHp);player.hp=ghp;player.maxHp=ghp;player.scale=1.9;player.hasPei=true;player.giantMode=true;}
   enemies=[];projs=[];parts=[];texts=[];spawnQ=[];skyPortals=[];
   hazards=[];allies=[];allyRoster=null;allyUsed=false;savedRdjRef=null;
   items=L.items.map(i=>({x:i.x,y:GY,vy:0,type:i.type}));
@@ -48,9 +48,10 @@ function mazeCanStand(x,y,sq){
 }
 function hurtMazePlayer(dmg,word,col){
   const p=player;if(p.dead||p.inv>0)return;
-  p.hp-=dmg;p.inv=44;shake=Math.max(shake,dmg>=20?6:4);
-  if(dmg>=20)SFX.hurt();else SFX.splat();
-  sparks(p.x,p.y,8,col||'#ff5d5d');popText(word+' -'+dmg,p.x,p.y-16,col||'#ff5d5d',9);
+  const ed=Math.max(1,Math.round(dmg*sDiff().mazeDmg));
+  p.hp-=ed;p.inv=44;shake=Math.max(shake,ed>=20?6:4);
+  if(ed>=20)SFX.hurt();else SFX.splat();
+  sparks(p.x,p.y,8,col||'#ff5d5d');popText(word+' -'+ed,p.x,p.y-16,col||'#ff5d5d',9);
   if(p.hp<=0){p.hp=0;p.dead=true;overReason='mazeHp';state='gameover';overT=0;SFX.die();}
 }
 function updateMaze(){
@@ -109,7 +110,7 @@ function updateMaze(){
   // 绿色圆柱体沿主路径持续逼近
   if(m.pathIdx<MAZE_PATH.length){
     const[tx,ty]=MAZE_PATH[m.pathIdx],dx=tx-m.gx,dy=ty-m.gy,d=Math.hypot(dx,dy);
-    const gspd=(p.x<m.gx+24)?.52:.86;
+    const gspd=((p.x<m.gx+24)?.52:.86)*sDiff().mazeSpd;
     if(d<=gspd){m.gx=tx;m.gy=ty;m.pathIdx++;}
     else{m.gdx=dx/d;m.gdy=dy/d;m.gx+=m.gdx*gspd;m.gy+=m.gdy*gspd;}
   }
@@ -126,7 +127,7 @@ function updateMaze(){
       }
       SFX.splat();
     }
-  }else if(--m.sprayT<=0){m.sprayWind=24;m.sprayT=92;}
+  }else if(--m.sprayT<=0){m.sprayWind=24;m.sprayT=Math.max(45,Math.round(92*sDiff().eTempo));}
   for(const j of m.jets){
     j.x+=j.vx;j.y+=j.vy;j.life--;
     if(!mazePointOk(j.x,j.y,m.squeeze*.5)){j.life=0;sparks(j.x,j.y,4,'#fff');continue;}
@@ -135,7 +136,7 @@ function updateMaze(){
   m.jets=m.jets.filter(j=>j.life>0);
   // 离绿色物体太远 -> 整个紫色通道剧烈收缩，彻底收缩即被夹住游戏失败！
   if(!m.inEnd&&dist>165){
-    m.squeeze=Math.min(1,m.squeeze+.0085);
+    m.squeeze=Math.min(1,m.squeeze+.0085*sDiff().mazeSq);
     if(frame%20===0)shake=Math.max(shake,2.5);
     if(m.squeeze>=1){
       shake=14;SFX.boom();SFX.die();
@@ -316,6 +317,8 @@ function update(){
         else if(pressed.right){vsAiDiff=(vsAiDiff+1)%3;SFX.tick();}
       }else{
         if(pressed.pause||pressed.menu){clearStageTap();titleMode='home';SFX.tick();break;}
+        if(pressed.diffPrev){storyDiff=(storyDiff+2)%3;SFX.tick();}
+        if(pressed.diffNext){storyDiff=(storyDiff+1)%3;SFX.tick();}
         if(pressed.up){clearStageTap();menuIdx=(menuIdx+LEVELS.length-1)%LEVELS.length;SFX.tick();}
         if(pressed.down){clearStageTap();menuIdx=(menuIdx+1)%LEVELS.length;SFX.tick();}
         if(pressed.left||pressed.right){
@@ -363,7 +366,8 @@ function update(){
     case 'vs':vsUpdate();break;
   }
   for(const k in pressed)pressed[k]=false;
-  const vsPlay=state==='vs'&&!!vs&&(vs.phase==='fight'||vs.phase==='intro'||vs.phase==='switch')&&!vs.menu&&!vs.disc;
+  for(const k in pressed2)pressed2[k]=false;
+  const vsPlay=state==='vs'&&!!vs&&vs.mode!=='local'&&(vs.phase==='fight'||vs.phase==='intro'||vs.phase==='switch')&&!vs.menu&&!vs.disc;
   touchEl.classList.toggle('menu-mode',!(state==='play'&&!paused)&&!vsPlay);
   touchEl.classList.toggle('can-pause',state==='play'||(state==='vs'&&!!vs&&!vs.disc&&(vsPlay||vs.menu)));
   touchEl.classList.toggle('can-home',(state==='play'&&paused)||state==='allySelect'||state==='gameover'||state==='win'||(state==='vs'&&!!vs&&(vs.menu||!!vs.disc)));
@@ -486,7 +490,7 @@ function drawMazeHUD(){
   r(239,3,78,24,'rgba(0,0,0,.62)');
   const pct=Math.min(100,Math.max(0,Math.round((p.x-118)/(1180-118)*100)));
   txt('终点 '+pct+'%',278,10,7,'#fde047');
-  txt('2-3 蚁人潜行',278,20,5.5,'#cbd5e1');
+  txt('2-3 · '+sDiff().name,278,20,5.2,sDiff().col);
   // 底部实时指引/收缩警告/终点变大提示
   if(m.inEnd&&m.growT<=0){
     r(42,H-22,236,18,'rgba(14,26,48,.88)');r(42,H-22,236,1,'#fde047');r(42,H-5,236,1,'#fde047');
@@ -533,10 +537,11 @@ function drawHUD(){
   for(let i=0;i<3;i++){const on=en>=(i+1)*100;r(113+i*5,21,4,4,on?cols[i]:'#333');if(on)r(113+i*5,21,4,1,'#fff');}
   const casts=Math.floor(en/SUPER_COST);
   if(casts>0)txt('L 大招'+(casts>1?'×'+casts:'')+'!',pw+7,22,7,frame%20<10?'#ffd60a':'#fff','left');
-  txt('分数 '+score,W-5,9,8,'#fff','right');txt(LEVELS[levelIdx].name,W-5,20,6,'#bbb','right');
-  if(muted)txt('静音',W-5,30,6,'#888','right');
+  txt('分数 '+score,W-5,9,8,'#fff','right');txt(LEVELS[levelIdx].name,W-5,19,5.5,'#bbb','right');
+  txt('难度: '+sDiff().name,W-5,28,5.2,sDiff().col,'right');
+  if(muted)txt('静音',W-5,37,6,'#888','right');
   if(comboHits>=2){const sz=9+(comboPop>0?2:0),col=comboHits>=10?'#e879f9':comboHits>=5?'#fb923c':'#fde047';
-    txt(comboHits+' 连击!',W-6,muted?42:34,sz,col,'right');}
+    txt(comboHits+' 连击!',W-6,muted?48:40,sz,col,'right');}
   if(goT>0&&frame%30<18)txt('GO ➜',W-28,H/2-10,13,'#ffd60a');
   // 第四/五关吃巧克力酱堆指引
   if(piles.length&&!activeWave&&waveIdx<LEVELS[levelIdx].waves.length){
@@ -571,7 +576,7 @@ function drawHUD(){
   if(bossBanner>0&&bossBanner<140){const a=Math.min(1,bossBanner/20);ctx.globalAlpha=a;r(0,60,W,30,'rgba(120,0,0,.75)');
     const cw=LEVELS[levelIdx].waves[Math.min(waveIdx,LEVELS[levelIdx].waves.length-1)],dual=!!cw.bosses;
     const lbl=dual?cw.bosses.map(k=>ETYPES[k].name).join('  &  '):cw.boss==='rdj2'?'巨型 RDJ  VS  巨型爱慕杰':cw.boss==='pastor2'?'老牧师小丑 & 马戏团动物':cw.boss==='thanosRaw'?'灭霸（无手套） VS 绿巨人':(cw.boss==='thanos'&&player.hero==='thor')?'宝石灭霸  VS  雷神':(cw.boss==='thanos'&&player.hero==='raccoon')?'宝石灭霸  VS  小浣熊':(cw.boss==='thanos'&&player.hero==='gangdan')?'宝石灭霸  VS  钢蛋侠':(cw.boss==='thanos'&&player.hero==='dazhuan')?'灭霸  VS  奇异大专':ETYPES[cw.boss].name;
-    const head=dual?'⚠ 双首领同时登场 ⚠':cw.boss==='rdj2'?'⚠ 第三章 · 废墟决战 ⚠':cw.boss==='rdj1'?'⚠ 第三章 · 67广场 ⚠':(cw.boss==='thanos'||cw.boss==='thanosRaw')?'⚠ 第二章 · 1400万种结局 ⚠':cw.boss==='pastor2'?'⚠ 马戏团狂欢开始 ⚠':cw.boss==='joker'?'⚠ 终极首领出现 ⚠':'⚠ 首领出现 ⚠';
+    const head=dual?'⚠ 双首领同时登场 ⚠':cw.boss==='rdj2'?'⚠ 第三章 · 废墟决战 ⚠':cw.boss==='rdj1'?'⚠ 第三章 · 67广场 ⚠':(cw.boss==='thanos'||cw.boss==='thanosRaw')?'⚠ 第二章 · 1400万种结局（未完结）⚠':cw.boss==='pastor2'?'⚠ 马戏团狂欢开始 ⚠':cw.boss==='joker'?'⚠ 终极首领出现 ⚠':'⚠ 首领出现 ⚠';
     txt(head,160,70,10,'#ffd60a');txt(lbl,160,82,9,'#fff');ctx.globalAlpha=1;}
   if(hintT>0){const a=Math.min(1,hintT/30);ctx.globalAlpha=a;
     if(hintT>(levelIdx===0?420:0)){txt(LEVELS[levelIdx].name,160,60,14,'#ffd60a');}
@@ -699,34 +704,35 @@ function drawTitle(){
     txt('VS',65,58,15,frame%30<15?'#fde047':'#f97316');
     txt(VSC[pr[0]].short,34,111,5.3,'#7dd3fc');txt(VSC[pr[1]].short,96,111,5.3,'#f9a8d4');
     r(6,122,118,50,'rgba(0,0,0,.62)');r(6,122,118,1,'rgba(192,132,252,.45)');
-    ['3v3 规则：各选3人轮换出战','蚁人重做：微缩 / 穿身 / 巨人','全6主角 + 8平衡版Boss参战','新建房间进等候室，准备后开战'].forEach((l,i)=>txt(l,10,131+i*10.5,5.3,'#e2e8f0','left'));
+    ['3v3 规则：各选3人轮换出战','跨地区远程联机：云中继+P2P','同屏2P(限电脑)：方向+小键盘','全 14 角色已完成数值平衡'].forEach((l,i)=>txt(l,10,131+i*10.5,5.2,'#e2e8f0','left'));
     // 右侧联机操作卡片
-    txt('联机对战 · 3v3',132,16,10.5,'#38bdf8','left');
+    txt('联机 / 同屏对战 · 3v3',132,16,9.5,'#38bdf8','left');
     r(VS_HUB_BACK.x,VS_HUB_BACK.y,VS_HUB_BACK.w,VS_HUB_BACK.h,'rgba(30,41,59,.9)');
     r(VS_HUB_BACK.x,VS_HUB_BACK.y,VS_HUB_BACK.w,1,'#94a3b8');r(VS_HUB_BACK.x,VS_HUB_BACK.y+VS_HUB_BACK.h-1,VS_HUB_BACK.w,1,'#94a3b8');
     txt('← 返回',VS_HUB_BACK.x+VS_HUB_BACK.w/2,VS_HUB_BACK.y+8,5.8,'#e2e8f0');
+    const mob=isMobile();
     VS_HUB_CARDS.forEach((b,i)=>{
-      const hov=vsHoverBtn===i;
-      r(b.x,b.y,b.w,b.h,hov?b.hov:b.bg);
-      r(b.x,b.y,b.w,1,hov?'#fde047':b.col);r(b.x,b.y+b.h-1,b.w,1,hov?'#fde047':b.col);
-      r(b.x,b.y,2,b.h,hov?'#fde047':b.col);
-      // 像素小图标
-      const ix=b.x+7,iy=b.y+5;r(ix,iy,26,26,'rgba(2,6,23,.75)');r(ix,iy,26,1,b.col);
-      if(b.k==='create'){r(ix+11,iy+6,4,14,'#38bdf8');r(ix+6,iy+11,14,4,'#38bdf8');}
-      else if(b.k==='join'){r(ix+6,iy+11,10,4,'#c084fc');r(ix+14,iy+7,3,12,'#c084fc');r(ix+17,iy+9,3,8,'#e9d5ff');r(ix+20,iy+11,2,4,'#fff');}
-      else{r(ix+6,iy+7,14,11,'#facc15');r(ix+8,iy+10,3,3,'#111');r(ix+15,iy+10,3,3,'#111');r(ix+9,iy+15,8,2,'#111');r(ix+12,iy+4,2,3,'#fde047');}
-      txt(b.title,b.x+40,b.y+12,9.2,hov?'#fde047':'#fff','left');
-      txt(b.sub,b.x+40,b.y+22.5,5.1,'#e2e8f0','left');
+      const locked=b.k==='local'&&mob,hov=!locked&&vsHoverBtn===i;
+      r(b.x,b.y,b.w,b.h,locked?'rgba(30,41,59,.55)':hov?b.hov:b.bg);
+      r(b.x,b.y,b.w,1,locked?'#475569':hov?'#fde047':b.col);r(b.x,b.y+b.h-1,b.w,1,locked?'#475569':hov?'#fde047':b.col);
+      r(b.x,b.y,2,b.h,locked?'#475569':hov?'#fde047':b.col);
+      const ix=b.x+6,iy=b.y+4;r(ix,iy,22,22,'rgba(2,6,23,.75)');r(ix,iy,22,1,locked?'#64748b':b.col);
+      if(b.k==='create'){r(ix+9,iy+4,4,14,'#38bdf8');r(ix+4,iy+9,14,4,'#38bdf8');}
+      else if(b.k==='join'){r(ix+4,iy+9,9,4,'#c084fc');r(ix+11,iy+6,3,10,'#c084fc');r(ix+14,iy+8,3,6,'#e9d5ff');r(ix+17,iy+9,2,4,'#fff');}
+      else if(b.k==='local'){r(ix+3,iy+6,7,10,locked?'#64748b':'#38bdf8');r(ix+12,iy+6,7,10,locked?'#64748b':'#f472b6');txt('2P',ix+11,iy+12,6.2,locked?'#94a3b8':'#fde047');}
+      else{r(ix+4,iy+6,14,10,'#facc15');r(ix+6,iy+8,3,3,'#111');r(ix+13,iy+8,3,3,'#111');r(ix+7,iy+13,8,2,'#111');r(ix+10,iy+3,2,3,'#fde047');}
+      txt(b.title,b.x+34,b.y+10,8.2,locked?'#94a3b8':hov?'#fde047':'#fff','left');
+      txt(locked?'仅限电脑玩家 (需键盘方向键+小数字)':b.sub,b.x+34,b.y+20.5,4.8,locked?'#fca5a5':'#e2e8f0','left');
       if(b.k==='ai'){
         for(const p of VS_DIFF_PILLS){
           const act=vsAiDiff===p.d;
           r(p.x,p.y,p.w,p.h,act?'#15803d':'rgba(15,23,42,.88)');
           r(p.x,p.y,p.w,1,act?'#fde047':'#64748b');r(p.x,p.y+p.h-1,p.w,1,act?'#fde047':'#64748b');
-          txt(p.lbl,p.x+p.w/2,p.y+7,5.4,act?'#fde047':'#cbd5e1');
+          txt(p.lbl,p.x+p.w/2,p.y+6.5,5.2,act?'#fde047':'#cbd5e1');
         }
       }
     });
-    txt('PeerJS 公共信令 · 内置国内STUN与免信令直连备选',221,169,5.1,'#94a3b8');
+    txt('支持跨省/跨网/手机流量远程联机 · 云中继+P2P自动加速',221,171,4.9,'#94a3b8');
     return;
   }
   const selL=LEVELS[menuIdx],th=selL.theme,dzPrev=selL.hero==='dazhuan',antPrev=selL.hero==='antman',hkPrev=selL.hero==='hulk',gdPrev=selL.hero==='gangdan',rcPrev=selL.hero==='raccoon',thPrev=selL.hero==='thor';
@@ -758,8 +764,16 @@ function drawTitle(){
     ?['J 雷神之锤三连砸 / ↑J 雷电升龙锤','K 发射高压雷霆闪电（感电硬直）','↓J/双击 雷光突进 · 空S 雷神砸地','U/Shift 雷霆盾 · L 高压持续电击']
     :['J 拳 / ↑J 升龙 / 空J 飞踢','↓J/双击 翻滚   空S 砸地','方向/斜跳+K 双倍蛛丝(30%粘Boss)','U/Shift 护盾(瞬防弹反) L大招'];
   tips.forEach((l,i)=>txt(l,10,129+i*11.5,5.9,selL.giantMode?'#fde047':dzPrev?'#fde68a':antPrev?'#7dd3fc':hkPrev?'#86efac':gdPrev?'#facc15':rcPrev?'#fdba74':thPrev?'#7dd3fc':'#ddd','left'));
-  // 右侧剧情模式标题与分章节选关菜单
-  txt('剧 情 模 式',220,14,15,'#ffd60a');txt('爱慕杰：67大战 · 单人闯关',220,28,6.2,'#f87171');
+  // 右侧剧情模式标题、难度选择（区 / 普通人 / 愤怒的普通人）与分章节选关菜单
+  txt('剧 情 模 式',220,11,13,'#ffd60a');
+  txt('难度:',130,28,5.6,'#e2e8f0','left');
+  for(const dp of STORY_DIFF_PILLS){
+    const df=STORY_DIFFS[dp.d],on=storyDiff===dp.d;
+    r(dp.x,dp.y,dp.w,dp.h,on?df.bg:'rgba(15,23,42,.82)');
+    r(dp.x,dp.y,dp.w,1,on?df.col:'#475569');r(dp.x,dp.y+dp.h-1,dp.w,1,on?df.col:'#475569');
+    if(on){r(dp.x,dp.y,1,dp.h,df.col);r(dp.x+dp.w-1,dp.y,1,dp.h,df.col);}
+    txt(dp.lbl,dp.x+dp.w/2,dp.y+6.3,5.1,on?df.col:'#94a3b8');
+  }
   r(128,36,184,103,'rgba(0,0,0,.66)');r(128,36,184,1,'rgba(255,214,10,.45)');r(128,138,184,1,'rgba(255,214,10,.45)');
   const curCh=selL.ch;
   for(const ch of[1,2,3]){
@@ -768,7 +782,7 @@ function drawTitle(){
     const bgc=ch===2?'rgba(168,85,247,.38)':ch===3?'rgba(34,197,94,.36)':'rgba(230,57,70,.38)';
     r(tb.x,tb.y,tb.w,tb.h,on?bgc:'rgba(255,255,255,.07)');
     if(on){r(tb.x,tb.y,tb.w,1,tc);r(tb.x,tb.y+tb.h-1,tb.w,1,tc);}
-    txt(ch===1?'第一章':ch===2?'二章·施工中/未完结':'第三章·67战',tb.x+tb.w/2,tb.y+6.2,ch===2?4.9:5.2,on?tc:'#94a3b8');
+    txt(ch===1?'第一章':ch===2?'1400万种结局（未完结）':'第三章',tb.x+tb.w/2,tb.y+6.2,ch===2?4.7:5.2,on?tc:'#94a3b8');
   }
   const vis=visibleStages(),tapArmed=lastStageTapIdx>=0&&performance.now()-lastStageTapT<=STAGE_DBL_MS;
   vis.forEach((o,row)=>{
@@ -784,13 +798,13 @@ function drawTitle(){
   r(STORY_BACK.x,STORY_BACK.y,STORY_BACK.w,STORY_BACK.h,'rgba(30,41,59,.9)');
   r(STORY_BACK.x,STORY_BACK.y,STORY_BACK.w,1,'#94a3b8');r(STORY_BACK.x,STORY_BACK.y+STORY_BACK.h-1,STORY_BACK.w,1,'#94a3b8');
   txt('← 返回主菜单',STORY_BACK.x+STORY_BACK.w/2,STORY_BACK.y+8,5.6,'#e2e8f0');
-  if(frame%50<34)txt('↑↓选关 · ←→切章 · 双击进入',254,152,5.6,'#fff');
-  txt(curCh===2?'⚠ 第二章施工中 / 未完结（仍可直接进入）':curCh===3?'第三章已直接开放，无需通关第二章！':dzPrev?'时间宝石在手，大专也有春天！':antPrev?'小小蚁人，大大震撼！':hkPrev?'浩克最猛！有本事别用手套！':gdPrev?'双击跳起飞锁敌，把北极飞抢回来！':rcPrev?'白袜一穿，杂口一喊，灭霸也得软！':thPrev?'灭霸你这个萝莉控我要电死你！':'能力越大，饭量越大。',220,169,5.5,curCh===2?'#fde047':curCh===3?'#4ade80':'#aaa');
+  if(frame%50<34)txt('↑↓选关 · ←→切章 · Q/E难度 · 双击进',254,152,5.1,'#fff');
+  txt(curCh===2?'第二章：1400万种结局（未完结）· 可直接进入':curCh===3?'第三章已直接开放，无需通关第二章！':dzPrev?'时间宝石在手，大专也有春天！':antPrev?'小小蚁人，大大震撼！':hkPrev?'浩克最猛！有本事别用手套！':gdPrev?'双击跳起飞锁敌，把北极飞抢回来！':rcPrev?'白袜一穿，杂口一喊，灭霸也得软！':thPrev?'灭霸你这个萝莉控我要电死你！':'能力越大，饭量越大。',220,169,5.4,curCh===2?'#fde047':curCh===3?'#4ade80':'#aaa');
 }
 function drawIntro(){
   const L=LEVELS[levelIdx];r(0,0,W,H,'#000');
   for(let i=0;i<40;i++){const x=(i*73+frame*.3)%W,y=(i*37)%H;r(x,y,1,1,'#333');}
-  txt(L.name,160,40,16,'#ffd60a');
+  txt(L.name,160,40,L.name.length>15?12.5:16,'#ffd60a');
   let budget=Math.floor(introT*.5);
   L.intro.forEach((l,i)=>{if(budget<=0)return;const s=l.slice(0,budget);budget-=l.length;txt(s,160,74+i*16,9,'#fff');});
   if(introT>20){drawBtnBox(INTRO_BTN,'开始本关 ▶','#ffd60a','rgba(127,29,29,.88)');txt('按 Enter / J 继续',160,172,5.2,'#94a3b8');}
@@ -1496,7 +1510,7 @@ function drawWin(){
     const s=['邪恶势力已被彻底粉碎！','全宇宙终于恢复了和平。','爱慕杰一口气吃了 67 个汉堡庆祝。','“能力越大，饭量越大。”'];
     s.forEach((l,i)=>txt(l,200,62+i*15,8,'#fff'));
   }
-  txt('最终得分 '+score+'   ·   《爱慕杰：67大战》',208,130,8.6,'#7CFC7C');
+  txt('得分 '+score+' · 难度['+sDiff().name+'] · 《爱慕杰：67大战》',208,130,7.5,'#7CFC7C');
   const nextLbl=winNextLabel();
   if(nextLbl){
     if(winT>80)drawBtnBox(WIN_BTNS.next,nextLbl,'#4ade80','rgba(20,83,45,.88)');
@@ -1518,7 +1532,7 @@ function render(){
     case 'clear':drawWorld();drawHUD();drawOverlay(levelIdx===5?'第一章通关！':'关卡完成！','当前分数 '+score+'   爱慕杰：“饿了……”');if(clearT>40){drawBtnBox(CLEAR_BTN,levelIdx===5?'进入第二章 ▶':levelIdx>=LEVELS.length-1?'查看结局 ▶':'进入下一关 ▶','#4ade80','rgba(20,83,45,.88)');txt('按 Enter / J 继续',160,146,5.2,'#94a3b8');}break;
     case 'gameover':if(LEVELS[levelIdx].maze&&maze)drawMazeWorld();else drawWorld();
       if(overReason==='rdjEarly'){
-        drawOverlay('挑战失败 · 仍未触发救援','RDJ 血量高于 70%（1260）！打到 70% 以下即可触发队友登场救援！',null,'#4ade80');
+        drawOverlay('挑战失败 · 仍未触发救援','RDJ 血量高于 70%（'+Math.round(ETYPES.rdj1.hp*sDiff().eHp*.7)+'）！打到 70% 以下即可触发队友登场救援！',null,'#4ade80');
       }else if(overReason==='rdjAlliesDead'){
         drawOverlay('全军覆没 · 关卡失败','四名支援队友全部阵亡，重新挑战胖 RDJ 吧！',null,'#f87171');
       }else if(LEVELS[levelIdx].rdjStart===2){
@@ -1574,10 +1588,24 @@ if(isMobile()){
   },{once:true,passive:true});
 }
 
-addEventListener('keydown',e=>{if(vsKeyGate(e))return;initAudio();const a=KEYMAP[e.code];if(a){if(!keys[a]){pressed[a]=true;
+addEventListener('keydown',e=>{if(vsKeyGate(e))return;initAudio();
+  if(state==='vs'&&vs&&vs.mode==='local'){
+    const a1=KEYMAP_P1[e.code],a2=KEYMAP_P2[e.code];
+    if(a1){if(!keys[a1]){pressed[a1]=true;
+      if(a1==='left'||a1==='right'){const d=a1==='right'?1:-1;if(tapDir===d&&tapT>0){pressed.roll=true;tapT=0;}else{tapDir=d;tapT=14;}}}
+      keys[a1]=true;e.preventDefault();return;}
+    if(a2){if(!keys2[a2]){pressed2[a2]=true;
+      if(a2==='left'||a2==='right'){const d=a2==='right'?1:-1;if(tapDir2===d&&tapT2>0){pressed2.roll=true;tapT2=0;}else{tapDir2=d;tapT2=14;}}}
+      keys2[a2]=true;e.preventDefault();return;}
+    return;
+  }
+  const a=KEYMAP[e.code];if(a){if(!keys[a]){pressed[a]=true;
   if(a==='left'||a==='right'){const d=a==='right'?1:-1;if(tapDir===d&&tapT>0){pressed.roll=true;tapT=0;}else{tapDir=d;tapT=14;}}}
   keys[a]=true;e.preventDefault();}});
-addEventListener('keyup',e=>{const a=KEYMAP[e.code];if(a)keys[a]=false;});
+addEventListener('keyup',e=>{
+  const a1=KEYMAP_P1[e.code],a2=KEYMAP_P2[e.code],a=KEYMAP[e.code];
+  if(state==='vs'&&vs&&vs.mode==='local'){if(a1)keys[a1]=false;if(a2)keys2[a2]=false;return;}
+  if(a)keys[a]=false;if(a2)keys2[a2]=false;});
 addEventListener('blur',clearInputs);
 addEventListener('pagehide',clearInputs);
 addEventListener('orientationchange',clearInputs);
@@ -1618,16 +1646,17 @@ cvs.addEventListener('pointermove',e=>{
     vsHoverBtn=bh;cvs.style.cursor=bh>=0?'pointer':'default';return;
   }
   if(titleMode==='vs'){
-    const overBack=inRect(mx,my,VS_HUB_BACK),overDiff=VS_DIFF_PILLS.some(p=>inRectPad(mx,my,p,1.5));
-    let bh=-1;VS_HUB_CARDS.forEach((b,i)=>{if(inRect(mx,my,b)&&!(b.k==='ai'&&my>=139&&mx>=166))bh=i;});
+    const overBack=inRect(mx,my,VS_HUB_BACK),overDiff=VS_DIFF_PILLS.some(p=>inRectPad(mx,my,p,1.5)),mob=isMobile();
+    let bh=-1;VS_HUB_CARDS.forEach((b,i)=>{if(inRect(mx,my,b)&&!(b.k==='local'&&mob)&&!(b.k==='ai'&&my>=146&&mx>=166))bh=i;});
     vsHoverBtn=overDiff?-1:bh;cvs.style.cursor=(bh>=0||overBack||overDiff)?'pointer':'default';return;
   }
   let hit=-1,tabHit=0;
   for(const ch of[1,2,3]){if(inRectPad(mx,my,chTabRect(ch),1.5))tabHit=ch;}
+  const overStoryDiff=STORY_DIFF_PILLS.some(p=>inRectPad(mx,my,p,1.5));
   const vis=visibleStages();
   vis.forEach((o,row)=>{const b=stageRect(row);if(mx>=b.x&&mx<=b.x+b.w&&my>=b.y&&my<=b.y+b.h+1.2)hit=o.i;});
   const overBack=inRect(mx,my,STORY_BACK);
-  cvs.style.cursor=(hit>=0||tabHit||overBack)?'pointer':'default';if(hit>=0&&hit!==menuIdx){menuIdx=hit;SFX.tick();}});
+  cvs.style.cursor=(hit>=0||tabHit||overBack||overStoryDiff)?'pointer':'default';if(hit>=0&&hit!==menuIdx){menuIdx=hit;SFX.tick();}});
 cvs.addEventListener('pointerdown',e=>{
   if(lobbyEl.classList.contains('show')||e.isPrimary===false||(e.pointerType==='mouse'&&e.button!==0))return;
   e.preventDefault();initAudio();
@@ -1642,11 +1671,13 @@ cvs.addEventListener('pointerdown',e=>{
       if(inRect(mx,my,VS_HUB_BACK)){titleMode='home';vsHoverBtn=-1;SFX.tick();return;}
       for(const p of VS_DIFF_PILLS){if(inRectPad(mx,my,p,1.5)){vsAiDiff=p.d;SFX.tick();return;}}
       for(const b of VS_HUB_CARDS){if(inRect(mx,my,b)){
-        if(b.k==='ai'&&my>=139&&mx>=166)return;
-        SFX.tick();if(b.k==='create')vsHostCreate();else if(b.k==='join'){lobbyOpen('join');lbStatus('输入房主的 MJ- 房间号，点击「连接房间」');}else vsStartMatch('ai','host');return;}}
+        if(b.k==='ai'&&my>=146&&mx>=166)return;
+        if(b.k==='local'){if(isMobile()){SFX.tick();return;}SFX.tick();vsStartMatch('local','host');return;}
+        SFX.tick();if(b.k==='create')vsHostCreate();else if(b.k==='join'){lobbyOpen('join');lbStatus('输入好友的 MJ- 房间号，点击「连接房间」');}else vsStartMatch('ai','host');return;}}
       return;
     }
     if(inRect(mx,my,STORY_BACK)){clearStageTap();titleMode='home';SFX.tick();return;}
+    for(const p of STORY_DIFF_PILLS){if(inRectPad(mx,my,p,1.5)){storyDiff=p.d;SFX.tick();return;}}
     for(const ch of[1,2,3]){if(inRectPad(mx,my,chTabRect(ch),1.5)){
       clearStageTap();
       const first=LEVELS.findIndex(L=>L.ch===ch);if(first>=0&&LEVELS[menuIdx].ch!==ch){menuIdx=first;SFX.tick();}return;}}

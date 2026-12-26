@@ -32,12 +32,15 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const overlap=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
 
 // ================== 输入 ==================
-const keys={},pressed={};
-let joyX=0,joyY=0,joyPid=null,tapDir=0,tapT=0;
-const KEYMAP={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'up',KeyW:'up',Space:'jump',ArrowDown:'down',KeyS:'down',KeyJ:'punch',KeyZ:'punch',KeyK:'web',KeyX:'web',KeyL:'special',KeyC:'special',KeyU:'guard',ShiftLeft:'guard',ShiftRight:'guard',Enter:'start',KeyM:'mute',KeyP:'pause',Escape:'pause',KeyR:'menu',Backspace:'menu',Digit1:'n1',Digit2:'n2',Digit3:'n3',Digit4:'n4',Digit5:'n5',Digit6:'n6',Digit7:'n7',Digit8:'n8',Digit9:'n9',Digit0:'n10'};
+const keys={},pressed={},keys2={},pressed2={};
+let joyX=0,joyY=0,joyPid=null,tapDir=0,tapT=0,tapDir2=0,tapT2=0;
+const KEYMAP={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'up',KeyW:'up',Space:'jump',ArrowDown:'down',KeyS:'down',KeyJ:'punch',KeyZ:'punch',KeyK:'web',KeyX:'web',KeyL:'special',KeyC:'special',KeyU:'guard',ShiftLeft:'guard',ShiftRight:'guard',Enter:'start',KeyM:'mute',KeyP:'pause',Escape:'pause',KeyR:'menu',Backspace:'menu',KeyQ:'diffPrev',KeyE:'diffNext',Digit1:'n1',Digit2:'n2',Digit3:'n3',Digit4:'n4',Digit5:'n5',Digit6:'n6',Digit7:'n7',Digit8:'n8',Digit9:'n9',Digit0:'n10'};
+// 同屏双人模式独立键位（仅限电脑）：P1 用 WASD+Space+J/K/L/U/左Shift，P2 用方向键+小键盘数字(兼容NumLock开关)
+const KEYMAP_P1={KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down',Space:'jump',KeyJ:'punch',KeyK:'web',KeyL:'special',KeyU:'guard',ShiftLeft:'guard',Enter:'start',KeyP:'pause',Escape:'pause',KeyR:'menu',Backspace:'menu',KeyM:'mute'};
+const KEYMAP_P2={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',Numpad0:'jump',Numpad1:'punch',Numpad2:'web',Numpad3:'special',Numpad4:'guard',Numpad5:'guard',ShiftRight:'guard',NumpadEnter:'start'};
 const joyEl=document.getElementById('joy'),joyKnob=document.getElementById('joy-knob'),spBtn=document.getElementById('tb-sp');
 function resetJoy(){joyPid=null;joyX=0;joyY=0;joyEl.classList.remove('active');joyKnob.style.transform='translate(0px,0px)';}
-function clearInputs(){for(const k in keys)keys[k]=false;resetJoy();document.querySelectorAll('.tb.act').forEach(el=>el.classList.remove('act'));}
+function clearInputs(){for(const k in keys)keys[k]=false;for(const k in keys2)keys2[k]=false;for(const k in pressed2)pressed2[k]=false;tapT=0;tapT2=0;resetJoy();document.querySelectorAll('.tb.act').forEach(el=>el.classList.remove('act'));}
 function setJoyFromEvent(e){
   const rc=joyEl.getBoundingClientRect(),cx=rc.left+rc.width/2,cy=rc.top+rc.height/2;
   const base=joyEl.offsetWidth||156,sc=(stageRot?rc.height:rc.width)/base||1,R=base*.31;
@@ -49,18 +52,31 @@ function setJoyFromEvent(e){
   joyKnob.style.transform=`translate(${Math.round(dx)}px,${Math.round(dy)}px)`;
 }
 const HOME_CARDS=[
-  {x:132,y:44,w:178,h:48,mode:'story',title:'剧情模式',s1:'单人闯关 · 3大章 共15关',s2:'二章施工中 · 三章直接开放',col:'#ffd60a',bg:'rgba(127,29,29,.62)',hov:'rgba(185,28,28,.82)'},
-  {x:132,y:100,w:178,h:48,mode:'vs',title:'联机对战',s1:'双人P2P · 3v3 车轮战',s2:'14角色(含平衡Boss) · 含练手',col:'#38bdf8',bg:'rgba(14,116,144,.62)',hov:'rgba(2,132,199,.84)'},
+  {x:132,y:44,w:178,h:48,mode:'story',title:'剧情模式',s1:'单人闯关 · 3大章 共15关',s2:'1400万种结局(未完结)·三章开放',col:'#ffd60a',bg:'rgba(127,29,29,.62)',hov:'rgba(185,28,28,.82)'},
+  {x:132,y:100,w:178,h:48,mode:'vs',title:'联机对战',s1:'跨地区云联机 · 同屏2P(限电脑)',s2:'3v3车轮战 · 14平衡角色 · 含练手',col:'#38bdf8',bg:'rgba(14,116,144,.62)',hov:'rgba(2,132,199,.84)'},
+];
+let storyDiff=1; // 0=区 1=普通人 2=愤怒的普通人
+const STORY_DIFFS=[
+  {id:0,name:'区',tag:'简单',col:'#4ade80',bg:'rgba(20,83,45,.82)',pHp:1.35,pDmg:1.3,eHp:.72,eDmg:.65,eTempo:1.3,dropBonus:.15,mazeSpd:.78,mazeDmg:.65,mazeSq:.65,scoreMult:.8},
+  {id:1,name:'普通人',tag:'普通',col:'#fde047',bg:'rgba(161,98,7,.82)',pHp:1,pDmg:1,eHp:1,eDmg:1,eTempo:1,dropBonus:0,mazeSpd:1,mazeDmg:1,mazeSq:1,scoreMult:1},
+  {id:2,name:'愤怒的普通人',tag:'困难',col:'#f87171',bg:'rgba(153,27,27,.86)',pHp:.85,pDmg:.88,eHp:1.38,eDmg:1.4,eTempo:.74,dropBonus:-.08,mazeSpd:1.2,mazeDmg:1.35,mazeSq:1.35,scoreMult:1.5},
+];
+const sDiff=()=>STORY_DIFFS[storyDiff]||STORY_DIFFS[1];
+const STORY_DIFF_PILLS=[
+  {d:0,x:152,y:22,w:34,h:12,lbl:'区'},
+  {d:1,x:189,y:22,w:48,h:12,lbl:'普通人'},
+  {d:2,x:240,y:22,w:72,h:12,lbl:'愤怒的普通人'},
 ];
 const STORY_BACK={x:128,y:144,w:64,h:15};
 const VS_HUB_BACK={x:264,y:9,w:46,h:15};
 const VS_HUB_CARDS=[
-  {x:132,y:32,w:178,h:36,k:'create',title:'创建房间',sub:'生成 MJ- 房间号 · 进入等候室',col:'#38bdf8',bg:'rgba(14,116,144,.58)',hov:'#0369a1'},
-  {x:132,y:74,w:178,h:36,k:'join',title:'加入房间',sub:'输入好友房间号 · 准备开战',col:'#c084fc',bg:'rgba(107,33,168,.58)',hov:'#7e22ce'},
-  {x:132,y:116,w:178,h:43,k:'ai',title:'人机练手',sub:'单人 3v3 练习 · 选下方难度',col:'#facc15',bg:'rgba(161,98,7,.55)',hov:'#a16207'},
+  {x:132,y:26,w:178,h:29,k:'create',title:'创建房间',sub:'跨地区远程联机 · 生成 MJ- 房号',col:'#38bdf8',bg:'rgba(14,116,144,.58)',hov:'#0369a1'},
+  {x:132,y:58,w:178,h:29,k:'join',title:'加入房间',sub:'输入好友房间号 · 跨网远程直连',col:'#c084fc',bg:'rgba(107,33,168,.58)',hov:'#7e22ce'},
+  {x:132,y:90,w:178,h:29,k:'local',title:'同屏对战 (限电脑)',sub:'P1:WASD+JKL/U · P2:方向+小键盘',col:'#fb923c',bg:'rgba(154,52,18,.58)',hov:'#c2410c'},
+  {x:132,y:122,w:178,h:42,k:'ai',title:'人机练手',sub:'单人 3v3 练习 · 选下方难度',col:'#facc15',bg:'rgba(161,98,7,.55)',hov:'#a16207'},
 ];
-const VS_DIFF_PILLS=[0,1,2].map(d=>({d,x:172+d*44,y:142,w:40,h:13,lbl:['简单','普通','困难'][d]}));
-const chTabRect=ch=>ch===1?{x:131,y:39,w:44,h:12}:ch===2?{x:177,y:39,w:76,h:12}:{x:255,y:39,w:54,h:12};
+const VS_DIFF_PILLS=[0,1,2].map(d=>({d,x:172+d*44,y:149,w:40,h:12,lbl:['简单','普通','困难'][d]}));
+const chTabRect=ch=>ch===1?{x:131,y:39,w:36,h:12}:ch===2?{x:169,y:39,w:92,h:12}:{x:263,y:39,w:46,h:12};
 const stageRect=row=>{const n=visibleStages().length,step=n>6?12:14,h=n>6?10.8:12.5;return{x:132,y:54+row*step,w:176,h};};
 const allyCardRect=i=>({x:14+i*75,y:54,w:67,h:84});
 const visibleStages=()=>LEVELS.map((L,i)=>({L,i})).filter(o=>o.L.ch===LEVELS[menuIdx].ch);
@@ -105,7 +121,7 @@ let comboHits=0,comboDecay=0,comboPop=0,winEnding='default',overReason='normal',
 let hazards=[],allies=[],allyRoster=null,allyUsed=false,allySelectT=0,allyCursor=0,amjFallenX=46,ch3WinBranch='A',savedRdjRef=null;
 
 const BASE_HP=150,DMG_MULT=1.3,MAX_ENERGY=300,SUPER_COST=80;
-const VS_VER=1,VS_EMAX=100,VS_SUPER=100,VS_L=14,VS_R=306,VS_SEND_EVERY=2;
+const VS_VER=2,VS_EMAX=100,VS_SUPER=100,VS_L=14,VS_R=306,VS_SEND_EVERY=2;
 const VSKEYS=['left','right','up','down','jump','punch','web','special','guard','start','menu','roll','pause'];
 const VS_THEMES=['endgame','plaza','plazaDay','street','roof','diner','lab'];
 let vs=null,vsClickQ=null,vsHoverBtn=-1,titleMode='home',homeIdx=0;

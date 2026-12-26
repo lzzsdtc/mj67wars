@@ -127,11 +127,11 @@
     </svg>
   </div>
 </div>
-<div id="lobby" data-mode="create" role="dialog" aria-modal="true" aria-label="双人P2P联机大厅">
+<div id="lobby" data-mode="create" role="dialog" aria-modal="true" aria-label="跨地区双人联机大厅">
   <div class="lb-card">
-    <div class="lb-title" id="lb-title">双人 P2P 联机对战 (3v3)</div>
-    <div class="lb-sub" id="lb-sub">PeerJS 公共信令 · 国内多节点 STUN · WebRTC 直连</div>
-    <div class="lb-warn" id="lb-file-tip">提示：当前为 <b>file://</b> 本地直接打开，部分浏览器或网络可能拦截联机。建议用本地 HTTP（如 <code>python -m http.server</code>）或部署网页后打开；若公共信令仍连不上，可展开下方「免信令直连」。</div>
+    <div class="lb-title" id="lb-title">跨地区远程联机对战 (3v3)</div>
+    <div class="lb-sub" id="lb-sub">多节点云中继秒连 · 后台自动升级 WebRTC P2P 低延迟直连</div>
+    <div class="lb-warn" id="lb-file-tip">提示：当前为 <b>file://</b> 本地打开，现已支持 <b>跨地区云中继直接联机</b>（无需局域网、无需部署服务器）；若想进一步压低延迟，也可按需配置下方高级选项。</div>
     <div id="lb-create" style="display:none">
       <div class="lb-idrow">
         <div class="lb-idbox" id="lb-id-c">连接中…</div>
@@ -171,11 +171,13 @@
     </div>
     <div class="lb-status" id="lb-status"></div>
     <details class="lb-adv" id="lb-adv">
-      <summary>连不上？展开免信令 WebRTC 直连 / 自定义信令</summary>
+      <summary>高级网络选项：自定义云节点 / TURN 中继 / 免信令直连</summary>
       <div style="margin-top:6px">
-        <div style="margin-bottom:4px"><b>方式 A · 自定义 PeerJS 服务器（可选）</b>：留空默认公共 0.peerjs.com</div>
-        <input id="lb-srv" type="text" placeholder="例如 my-peer.example.com:443/peerjs">
-        <div style="margin:6px 0 3px"><b>方式 B · 免信令直连（0 依赖公共服务器，复制邀请码即可）</b>：</div>
+        <div style="margin-bottom:4px"><b>方式 A · 自定义云中继 WSS / PeerJS 服务器（可选）</b>：填 <code>wss://...</code> 走自定义云节点，留空自动选用全球多节点云中继</div>
+        <input id="lb-srv" type="text" placeholder="留空自动选节点，或填 wss://broker.emqx.io:8084/mqtt">
+        <div style="margin:6px 0 3px"><b>方式 B · 自定义 WebRTC TURN 中继（可选，提升直连率）</b>：格式 <code>turn:地址:端口|用户名|密码</code></div>
+        <input id="lb-turn" type="text" placeholder="例如 turn:openrelay.metered.ca:443|user|pass">
+        <div style="margin:6px 0 3px"><b>方式 C · 免信令手动 WebRTC 直连（纯离线/内网备用）</b>：</div>
         <div class="lb-row" style="margin-top:2px">
           <button type="button" class="lb-btn" id="lb-m-offer">房主生成邀请码</button>
           <button type="button" class="lb-btn join" id="lb-m-ans">客机粘贴→生成应答</button>
@@ -193,11 +195,11 @@
   </div>
 </div>
 </div>
-<script src="js/config.js?v=2"></script>
+<script src="js/config.js?v=3"></script>
 <script src="js/audio.js"></script>
-<script src="js/data.js?v=3"></script>
-<script src="js/characters.js?v=2"></script>
-<script src="js/network.js"></script>
-<script src="js/main.js?v=3"></script>
+<script src="js/data.js?v=4"></script>
+<script src="js/characters.js?v=4"></script>
+<script src="js/network.js?v=2"></script>
+<script src="js/main.js?v=4"></script>
 </body>
 </html>

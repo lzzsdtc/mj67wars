@@ -1,8 +1,8 @@
 'use strict';
-function newPlayer(energy,hero){const h=hero||'amj',mhp=h==='hulk'?190:h==='thor'?170:BASE_HP;return{hero:h,x:40,y:GY,vx:0,vy:0,face:1,hp:mhp,maxHp:mhp,energy:clamp(energy||0,0,MAX_ENERGY),onGround:true,attackT:0,moveType:'punch',combo:0,comboT:0,hitList:[],shootT:0,shootAng:0,webCD:0,pound:false,poundHold:0,special:0,specialT:0,slashT:0,hurtT:0,inv:0,squash:0,dead:false,deadT:0,grabbed:false,grabTarget:null,grabTimer:0,grabHits:0,grabLungeT:0,peiAnimT:0,peiCD:0,guard:false,guardT:0,blockT:0,rollT:0,rollCD:0,jumpAge:0,jumpTapT:0,flying:false,flyAge:0,sockWearT:0,poisonT:0,poisonTick:0,burnT:0,burnTick:0,scale:1,hasPei:false,giantMode:false};}
+function newPlayer(energy,hero){const h=hero||'amj',base=h==='hulk'?190:h==='thor'?170:BASE_HP,mhp=Math.max(40,Math.round(base*sDiff().pHp));return{hero:h,x:40,y:GY,vx:0,vy:0,face:1,hp:mhp,maxHp:mhp,energy:clamp(energy||0,0,MAX_ENERGY),onGround:true,attackT:0,moveType:'punch',combo:0,comboT:0,hitList:[],shootT:0,shootAng:0,webCD:0,pound:false,poundHold:0,special:0,specialT:0,slashT:0,hurtT:0,inv:0,squash:0,dead:false,deadT:0,grabbed:false,grabTarget:null,grabTimer:0,grabHits:0,grabLungeT:0,peiAnimT:0,peiCD:0,guard:false,guardT:0,blockT:0,rollT:0,rollCD:0,jumpAge:0,jumpTapT:0,flying:false,flyAge:0,sockWearT:0,poisonT:0,poisonTick:0,burnT:0,burnTick:0,scale:1,hasPei:false,giantMode:false};}
 // ================== 玩家 ==================
 function hurtPlayer(dmg,fromX,proj){const p=player;if(p.dead||p.inv>0||p.special>0||clearDelay>0||p.grabbed)return false;
-  const psc=p.scale||1;
+  const psc=p.scale||1,ed=Math.max(1,Math.round(dmg*sDiff().eDmg));
   if(p.guard&&(fromX-p.x)*p.face>-6*psc){// 正面攻击被蛛网护盾挡下；刚举盾12帧内触发完美弹反
     if(p.guardT<=12){
       p.energy=Math.min(MAX_ENERGY,p.energy+20);p.blockT=16;hitstop=7;shake=Math.max(shake,5);SFX.parry();
@@ -11,15 +11,15 @@ function hurtPlayer(dmg,fromX,proj){const p=player;if(p.dead||p.inv>0||p.special
       if(proj){proj.owner='p';proj.reflected=true;proj.vx=-proj.vx*1.45;proj.vy=-proj.vy*1.15;if(proj.rain){proj.vx=p.face*3.6;proj.vy=-3.8;proj.g=.1;proj.rain=false;}if(proj.type==='greenHoming')proj.homing=false;proj.dmg=Math.max(18,Math.round(proj.dmg*1.5));proj.life=130;return 'parry';}
       for(const e of enemies){if(e.dead)continue;if(Math.abs(e.x-p.x)<58*psc){e.flash=10;if(!e.def.boss){e.state='hurt';e.t=50;e.vx=(e.x>=p.x?1:-1)*3.6;e.vy=-2;}else e.vx+=(e.x>=p.x?1:-1)*2.4;}}
       return 'parry';}
-    p.energy-=Math.max(1,Math.round(dmg*.7));p.blockT=10;p.vx=-p.face*1.5;shake=Math.max(shake,2);SFX.block();
+    p.energy-=Math.max(1,Math.round(ed*.7));p.blockT=10;p.vx=-p.face*1.5;shake=Math.max(shake,2);SFX.block();
     sparks(p.x+p.face*18*psc,p.y-22*psc,8,'#e0f2fe');popText('挡!',p.x+p.face*14,p.y-46*psc,'#bae6fd',9);
     if(p.energy<=0){p.energy=0;p.guard=false;p.hurtT=40;p.vx=-p.face*2.5;SFX.shieldBreak();popText('护盾破了!',p.x,p.y-54*psc,'#ff9d9d',9);}
     return 'block';}
   comboHits=0;comboDecay=0;
   if(p.grabTarget){p.grabTarget.hulkGrabbed=false;p.grabTarget=null;p.grabTimer=0;}
   p.grabLungeT=0;p.flying=false;
-  p.hp-=dmg;p.inv=55;p.hurtT=18;p.attackT=0;p.rollT=0;p.pound=false;p.guard=false;p.vx=(p.x>=fromX?1:-1)*2.6;p.vy=-2.5;p.onGround=false;
-  shake=Math.max(shake,4);SFX.hurt();popText('-'+dmg,p.x,p.y-44*psc,'#ff5d5d',9);sparks(p.x,p.y-20*psc,6,'#ff5d5d');
+  p.hp-=ed;p.inv=55;p.hurtT=18;p.attackT=0;p.rollT=0;p.pound=false;p.guard=false;p.vx=(p.x>=fromX?1:-1)*2.6;p.vy=-2.5;p.onGround=false;
+  shake=Math.max(shake,4);SFX.hurt();popText('-'+ed,p.x,p.y-44*psc,'#ff5d5d',9);sparks(p.x,p.y-20*psc,6,'#ff5d5d');
   if(p.hp<=0){p.hp=0;p.dead=true;const isSpec=bossRefs.some(b=>b&&!b.dead&&(b.def.thanos||b.def.rdjPhase===1));p.deadT=isSpec?55:110;p.vy=-3.5;SFX.die();popText(isSpec?'撑不住了……':'饿……饿晕了……',p.x,p.y-50*psc,'#fff',9);}
   return 'hit';}
 
@@ -94,7 +94,7 @@ function updatePlayer(){
   if(p.burnT>0){
     p.burnT--;
     if(frame%8===0)parts.push({x:p.x+(Math.random()-.5)*20*psc,y:p.y-6-Math.random()*24*psc,vx:(Math.random()-.5)*.5,vy:-1.1,g:0,life:14,c:frame%16?'#22c55e':'#bef264',s:2});
-    if(++p.burnTick>=30){p.burnTick=0;const bd=p.giantMode?18:6;p.hp-=bd;popText('灼烧 -'+bd,p.x,p.y-44*psc,'#4ade80',8);
+    if(++p.burnTick>=30){p.burnTick=0;const bd=Math.max(1,Math.round((p.giantMode?18:6)*sDiff().eDmg));p.hp-=bd;popText('灼烧 -'+bd,p.x,p.y-44*psc,'#4ade80',8);
       if(p.hp<=0){p.hp=0;p.dead=true;p.deadT=55;p.vy=-3.5;p.burnT=0;SFX.die();popText('被绿火烧倒了……',p.x,p.y-50*psc,'#4ade80',9);return;}}
   }else p.burnTick=0;
   // 石巴麻饮料中毒：踩到地上饮料滩触发，持续扣血
@@ -105,7 +105,7 @@ function updatePlayer(){
   if(p.poisonT>0){
     p.poisonT--;
     if(frame%10===0)parts.push({x:p.x+(Math.random()-.5)*22,y:p.y-10-Math.random()*28,vx:(Math.random()-.5)*.4,vy:-.7,g:0,life:16,c:'#4ade80',s:2});
-    if(++p.poisonTick>=45){p.poisonTick=0;p.hp-=4;popText('中毒 -4',p.x,p.y-44,'#4ade80',8);
+    if(++p.poisonTick>=45){p.poisonTick=0;const pd=Math.max(1,Math.round(4*sDiff().eDmg));p.hp-=pd;popText('中毒 -'+pd,p.x,p.y-44,'#4ade80',8);
       if(p.hp<=0){p.hp=0;p.dead=true;p.deadT=110;p.vy=-3.5;p.poisonT=0;SFX.die();popText('石巴麻毒倒了……',p.x,p.y-50,'#4ade80',9);return;}}
   }else p.poisonTick=0;
   if(p.inv>0)p.inv--;if(p.webCD>0)p.webCD--;if(p.comboT>0)p.comboT--;if(p.shootT>0)p.shootT--;if(p.slashT>0)p.slashT--;
@@ -452,26 +452,26 @@ function doPunch(){const p=player,hk=p.hero==='hulk',rc=p.hero==='raccoon',tr=p.
   for(const c of piles){if(c.eaten||p.hitList.includes(c))continue;const hw=c.giant?26:16,hh=c.giant?32:22;if(overlap(box,{x:c.x-hw,y:GY-hh,w:hw*2,h:hh})){p.hitList.push(c);biteChoco(c,big&&!c.giant?2:1);}}}
 
 // ================== 敌人 ==================
-function makeEnemy(type,x){const d=ETYPES[type];return{type,def:d,x,y:d.fly?GY-55:GY,vx:0,vy:0,face:-1,hp:d.hp,maxhp:d.hp,state:d.boss?'enter':'walk',t:0,cd:30+Math.random()*50,flash:0,dead:false,entered:false,webbed:0,weakStacks:0,weakT:0,sockVulnT:0,relaxT:0,seed:Math.random()*100|0,sayT:0,tentLen:0,noGauntlet:!!d.noGauntlet};}
+function makeEnemy(type,x){const d=ETYPES[type],mhp=Math.max(10,Math.round(d.hp*sDiff().eHp));return{type,def:d,x,y:d.fly?GY-55:GY,vx:0,vy:0,face:-1,hp:mhp,maxhp:mhp,state:d.boss?'enter':'walk',t:0,cd:Math.round((30+Math.random()*50)*sDiff().eTempo),flash:0,dead:false,entered:false,webbed:0,weakStacks:0,weakT:0,sockVulnT:0,relaxT:0,seed:Math.random()*100|0,sayT:0,tentLen:0,noGauntlet:!!d.noGauntlet};}
 function hitEnemy(e,dmg,kx,ky,o){o=o||{};if(e.dead)return;
-  let mult=DMG_MULT;
+  let mult=DMG_MULT*sDiff().pDmg;
   if(e.weakStacks>0)mult*=(1+e.weakStacks*.08);
   if(e.sockVulnT>0)mult*=1.6;
-  dmg=Math.round(dmg*mult);
+  dmg=Math.max(1,Math.round(dmg*mult));
   if(e.shieldT>0){dmg=Math.max(1,Math.round(dmg*.35));o=Object.assign({},o,{word:'绿盾减伤!'});sparks(e.x-Math.sign(kx)*8,e.y-e.def.h*.55,8,'#4ade80');}
   comboHits++;comboDecay=110;comboPop=10;
   const bonusE=comboHits>=5?1:0,scoreMult=comboHits>=5?12:10;
-  e.hp-=dmg;e.flash=6;score+=dmg*scoreMult;player.energy=Math.min(MAX_ENERGY,player.energy+(o.energy!=null?o.energy:4)+bonusE);
+  e.hp-=dmg;e.flash=6;score+=Math.round(dmg*scoreMult*sDiff().scoreMult);player.energy=Math.min(MAX_ENERGY,player.energy+(o.energy!=null?o.energy:4)+bonusE);
   hitstop=Math.max(hitstop,o.noStop?0:(o.big?6:3));sparks(e.x-Math.sign(kx)*4,e.y-e.def.h*.6,o.big?12:6);SFX.hit(o.big);
   if(o.word)popText(o.word,e.x,e.y-e.def.h-6,'#ffd60a',10);else if(o.word==null&&Math.random()<.45)popText(HITWORDS[Math.random()*HITWORDS.length|0],e.x+(Math.random()-.5)*10,e.y-e.def.h-4,'#fff',8);
   if(e.def.boss){e.vx+=kx*.25;}
   else{const prev=e.state==='hurt'?e.t:0;e.state='hurt';e.t=Math.max(prev,o.stun||18);e.vx=kx;if(ky)e.vy=e.def.fly?ky*.5:ky;}
   if(e.hp<=0){if(e.def.escapeOnZero){e.hp=1;startPastorEscapeCutscene();}else killEnemy(e,kx);}}
-function killEnemy(e,kx){e.dead=true;e.state='dead';e.shieldT=0;if(e.grabbing){e.grabbing=false;player.grabbed=false;}if(e.hulkGrabbed){e.hulkGrabbed=false;if(player.grabTarget===e){player.grabTarget=null;player.grabTimer=0;}}const b=e.def.boss;e.t=b?160:55;e.vy=b?-4:-3.5;e.vx=(Math.sign(kx)||-e.face)*(b?1:2.2);score+=e.def.score;
+function killEnemy(e,kx){e.dead=true;e.state='dead';e.shieldT=0;if(e.grabbing){e.grabbing=false;player.grabbed=false;}if(e.hulkGrabbed){e.hulkGrabbed=false;if(player.grabTarget===e){player.grabTarget=null;player.grabTimer=0;}}const b=e.def.boss;e.t=b?160:55;e.vy=b?-4:-3.5;e.vx=(Math.sign(kx)||-e.face)*(b?1:2.2);score+=Math.round(e.def.score*sDiff().scoreMult);
   if(b){shake=14;hitstop=24;boom(e.x,e.y-25);SFX.boom();popText('K.O.!',e.x,e.y-e.def.h-10,'#ffd60a',18);
     const partner=bossRefs.find(o=>o&&o!==e&&!o.dead);
     if(partner&&!partner.phase2){partner.phase2=true;partner.sayT=140;}}
-  else{const q=Math.random();if(q<.22)items.push({type:'burger',x:e.x,y:e.y-10,vy:-3});else if(q<.36)items.push({type:'cola',x:e.x,y:e.y-10,vy:-3});}}
+  else{const q=Math.random(),br=clamp(.22+sDiff().dropBonus,.10,.40),cr=clamp(.36+sDiff().dropBonus,.20,.58);if(q<br)items.push({type:'burger',x:e.x,y:e.y-10,vy:-3});else if(q<cr)items.push({type:'cola',x:e.x,y:e.y-10,vy:-3});}}
 function bossTarget(){
   const live=allies.filter(a=>!a.dead);
   if(!live.length)return player;
@@ -480,8 +480,9 @@ function bossTarget(){
 }
 function hurtAlly(a,dmg,fromX){
   if(!a||a.dead||a.inv>0||clearDelay>0)return false;
-  a.hp-=dmg;a.inv=36;a.hurtT=14;a.vx=(a.x>=fromX?1:-1)*2.4;a.vy=-1.8;a.onGround=false;
-  sparks(a.x,a.y-20,6,'#ff5d5d');popText('-'+dmg,a.x,a.y-40,'#fca5a5',7.5);
+  const ed=Math.max(1,Math.round(dmg*sDiff().eDmg));
+  a.hp-=ed;a.inv=36;a.hurtT=14;a.vx=(a.x>=fromX?1:-1)*2.4;a.vy=-1.8;a.onGround=false;
+  sparks(a.x,a.y-20,6,'#ff5d5d');popText('-'+ed,a.x,a.y-40,'#fca5a5',7.5);
   const entry=allyRoster&&allyRoster.find(r=>r.hero===a.hero);
   if(a.hp<=0){a.hp=0;a.dead=true;a.deadT=90;if(entry){entry.hp=0;entry.dead=true;}SFX.die();popText((entry?entry.name:'队友')+' 阵亡!',a.x,a.y-48,'#f87171',9);}
   else if(entry){entry.hp=a.hp;}
@@ -575,7 +576,7 @@ function updateEnemy(e){
       break;
     case 'attack':
       if(d.fly){e.vy-=.17;if(!e.hitDone&&overlap(ebox(e),pbox())){hurtPlayer(d.dmg,e.x);e.hitDone=true;}}
-      if(--e.t<=0){e.state='walk';e.cd=d.cool+Math.random()*30;}
+      if(--e.t<=0){e.state='walk';e.cd=Math.round((d.cool+Math.random()*30)*sDiff().eTempo);}
       break;
     case 'hurt':
       e.vx*=.86;if(e.webbed>0)e.webbed--;
@@ -619,7 +620,7 @@ function updateCircusAnimal(e){
         SFX.fart();popText('噗——好臭!',e.x,e.y-32,'#a3e635',9);
         e.state='attack';e.t=18;
       }
-    }else if(e.state==='attack'){e.vx=0;if(--e.t<=0){e.state='walk';e.cd=d.cool+Math.random()*35;}}
+    }else if(e.state==='attack'){e.vx=0;if(--e.t<=0){e.state='walk';e.cd=Math.round((d.cool+Math.random()*35)*sDiff().eTempo);}}
   }else if(e.type==='elephant'){
     // 大象：血量下降时会走去抱住猪，显示「吃猪米」并回血；平时重踏/象鼻攻击
     const pig=enemies.find(o=>o.type==='pig'&&!o.dead&&o.entered);
@@ -646,7 +647,7 @@ function updateCircusAnimal(e){
       }
     }else if(e.state==='windup'){
       e.vx=0;if(--e.t<=0){e.state='attack';e.t=16;shake=Math.max(shake,5);SFX.land();dust(e.x+e.face*14,GY,8);meleeHit(e,d.w/2+d.range+6,d.dmg);}
-    }else if(e.state==='attack'){e.vx=0;if(--e.t<=0){e.state='walk';e.cd=d.cool+Math.random()*30;}}
+    }else if(e.state==='attack'){e.vx=0;if(--e.t<=0){e.state='walk';e.cd=Math.round((d.cool+Math.random()*30)*sDiff().eTempo);}}
   }
   e.vy+=.3;e.x+=e.vx;e.y+=e.vy;if(e.y>=GY){e.y=GY;e.vy=0;}
   e.x=clamp(e.x,camX+12,camX+W-12);
@@ -677,7 +678,7 @@ function startMove(e,m){const dx=player.x-e.x;e.face=dx>0?1:-1;
   else if(m==='doomFire'){e.state='doomFireWind';e.t=22;popText('绿色火焰!',e.x,e.y-e.def.h-10,'#a3e635',9);SFX.splat();}
   else if(m==='doomPillar'){e.state='doomPillarWind';e.t=24;popText('绿火柱喷发!',e.x,e.y-e.def.h-10,'#86efac',9);SFX.beam();}}
 function grabHitPlayer(e,dmg,word){const p=player;if(p.dead)return;
-  dmg=enemyOutDmg(e,dmg);
+  dmg=Math.max(1,Math.round(enemyOutDmg(e,dmg)*sDiff().eDmg));
   p.hp-=dmg;shake=Math.max(shake,dmg>6?6:3);SFX.hit(dmg>6);sparks(p.x,p.y-24,dmg>6?10:6,'#ffd60a');
   popText(word,p.x+(Math.random()-.5)*12,p.y-50,'#ffd60a',dmg>6?14:11);popText('-'+dmg,p.x,p.y-36,'#ff5d5d',8);
   if(p.hp<=0){p.hp=0;p.dead=true;const isThanos=bossRefs.some(b=>b&&b.def.thanos&&!b.dead);p.deadT=isThanos?55:110;p.vy=-3.5;p.grabbed=false;e.grabbing=false;e.state='recover';e.t=40;SFX.die();popText(isThanos?'撑不住了……':'饿……饿晕了……',p.x,p.y-50,'#fff',9);}}
@@ -693,7 +694,7 @@ function updateBoss(e){
     if(e.webbed===0&&e.state!=='enter'){e.state='idle';e.t=18;}
     return;
   }
-  const recover=t=>{e.state='recover';e.t=Math.round(t*fast*(d.tempo||1));};
+  const recover=t=>{e.state='recover';e.t=Math.max(8,Math.round(t*fast*(d.tempo||1)*sDiff().eTempo));};
   if(d.quote2&&!e.phase2&&e.hp<e.maxhp/2){e.phase2=true;e.sayT=150;shake=d.thanos?11:8;if(d.thanos)SFX.domain();else SFX.laugh();
     items.push({type:'burger',x:clamp(e.x-35,camX+24,camX+W-24),y:GY-28,vy:-3.5});
     items.push({type:'cola',x:clamp(e.x+35,camX+24,camX+W-24),y:GY-28,vy:-3.5});
@@ -829,7 +830,7 @@ function updateBoss(e){
         for(let i=0;i<cnt;i++){const hx=i===0?clamp(p.x,camX+26,camX+W-26):clamp(camX+28+Math.random()*(W-56),camX+26,camX+W-26);
           hazards.push({type:'pillar',x:hx,hw,warnT:36,maxWarn:36,fireT:22,dmg:enemyOutDmg(e,dm),hit:false});}
         SFX.beam();recover(32);}break;
-    case 'recover':e.vx*=.8;if(--e.t<=0){e.state='idle';e.t=Math.round((30+Math.random()*35)*fast*(d.tempo||1));}break;
+    case 'recover':e.vx*=.8;if(--e.t<=0){e.state='idle';e.t=Math.max(10,Math.round((30+Math.random()*35)*fast*(d.tempo||1)*sDiff().eTempo));}break;
   }
   e.vy+=.3;e.x+=e.vx;e.y+=e.vy;if(e.y>=GY){e.y=GY;e.vy=0;}
   if(e.state!=='enter')e.x=clamp(e.x,camX+14,camX+W-14);
@@ -1953,7 +1954,7 @@ function drawProj(q){const x=q.x-camX,y=q.y;
 
 // ---------- 对战角色核心机制 ----------
 function vsMakeF(cid,side){const C=VSC[cid];return{cid,side,x:side?236:84,y:GY,vx:0,vy:0,face:side?-1:1,hp:C.hp,maxhp:C.hp,energy:50,onGround:true,act:null,hurtT:0,inv:50,guard:false,guardT:0,blockT:0,rollT:0,rollCD:0,kcd:0,kcdMax:40,kcd2:0,jcd:0,cdMsgT:0,buf:{j:0,k:0,l:0,d:0},
-  dead:false,deadT:0,flying:false,flyAge:0,grabbedBy:-1,grab:null,peiT:0,shootT:0,shootAng:0,combo:0,comboT:0,bufJ:0,flash:0,tiny:false,giant:0,esc:0,tentLen:0,car:false,stone:0,
+  dead:false,deadT:0,koCounted:false,flying:false,flyAge:0,grabbedBy:-1,grab:null,peiT:0,shootT:0,shootAng:0,combo:0,comboT:0,bufJ:0,flash:0,tiny:false,giant:0,esc:0,tentLen:0,car:false,stone:0,
   st:{poison:0,pTick:0,root:0,weak:0,weakT:0,vuln:0,stun:0,slow:0,poop:0,charm:0}};}
 function vsEv(...e){e=e.map(v=>typeof v==='number'?Math.round(v):v);vsDoEv(e);if(vs&&vs.role==='host'&&vs.mode==='online')vs.ev.push(e);}
 function vsDoEv(e){const[k,a,b,c,d,f]=e;switch(k){
@@ -1971,28 +1972,28 @@ function vsDoEv(e){const[k,a,b,c,d,f]=e;switch(k){
   case 'ko':boom(a,b);SFX.boom();popText('K.O.!',a,b-16,'#ffd60a',16);break;}}
 function vsBox(f){const C=VSC[f.cid];let w=C.w,h=C.h;if(f.tiny){w=10;h=13;}else if(f.giant>0){w*=1.8;h*=1.9;}return{x:f.x-w/2,y:f.y-h,w,h};}
 function vsVH(f){const C=VSC[f.cid];return(f.car?55:C.vh)*(f.tiny?.4:f.giant>0?1.9:1);}
-function vsAct(f,o){f.act=Object.assign({t:0,dur:20,hit:false,an:'idle',mt:null,cb:0},o);f.guard=false;f.guardT=0;if(o.shootT)f.shootT=o.shootT;return f.act;}
+function vsAct(f,o){if(o.id==='L')o.armor=true;f.act=Object.assign({t:0,dur:20,hit:false,an:'idle',mt:null,cb:0},o);f.guard=false;f.guardT=0;if(o.shootT)f.shootT=o.shootT;return f.act;}
 // 命中结算：0未命中 1被防住 2被完美弹反 3命中
 function vsHit(a,d,dmg,o){o=o||{};if(!d||d.dead)return 0;
   if(!o.force&&(d.inv>0||d.rollT>0))return 0;
   if(d.tiny&&o.high)return 0;
   const fx=o.fx!=null?o.fx:(a?a.x:d.x-d.face),push=Math.sign(d.x-fx)||-d.face;
   if(!o.unblock&&d.guard&&d.face===-push){
-    if(d.guardT<=10){vsEv('parry',d.x+d.face*10,d.y-26);d.energy=Math.min(VS_EMAX,d.energy+12);if(!o.proj&&a&&!a.dead&&!a.giant){a.act=null;a.st.stun=Math.max(a.st.stun,34);}return 2;}
+    if(d.guardT<=10){vsEv('parry',d.x+d.face*10,d.y-26);d.energy=Math.min(VS_EMAX,d.energy+12);if(!o.proj&&a&&!a.dead&&!a.giant&&!(a.act&&a.act.armor)){a.act=null;a.st.stun=Math.max(a.st.stun,30);}return 2;}
     d.energy-=Math.max(2,dmg*.7);d.blockT=12;d.vx=push*1.4;vsEv('block',d.x+d.face*10,d.y-24);
-    if(d.energy<=0){d.energy=0;d.guard=false;d.guardT=0;d.st.stun=50;vsEv('txt','破防!',d.x,d.y-vsVH(d)-8,'#f87171',10);vsEv('sfx','shieldBreak');}
+    if(d.energy<=0){d.energy=0;d.guard=false;d.guardT=0;d.st.stun=46;vsEv('txt','破防!',d.x,d.y-vsVH(d)-8,'#f87171',10);vsEv('sfx','shieldBreak');}
     return 1;}
-  let m=1;if(a){if(a.st.weak>0)m*=1-a.st.weak*.08;if(a.giant>0)m*=1.5;}
-  if(d.st.weak>0)m*=1+d.st.weak*.08;if(d.st.vuln>0)m*=1.4;if(d.giant>0)m*=.7;
+  let m=1;if(a){if(a.st.weak>0)m*=1-a.st.weak*.06;if(a.giant>0)m*=1.35;}
+  if(d.st.weak>0)m*=1+d.st.weak*.06;if(d.st.vuln>0)m*=1.35;if(d.giant>0)m*=.75;if(d.st.poop>0)m*=.5;
   if(!o.raw)dmg=Math.max(1,Math.round(dmg*m));
-  d.hp-=dmg;d.flash=6;if(a&&a!==d)a.energy=Math.min(VS_EMAX,a.energy+dmg*.55);d.energy=Math.min(VS_EMAX,d.energy+dmg*.3);
+  d.hp-=dmg;d.flash=6;if(a&&a!==d)a.energy=Math.min(VS_EMAX,a.energy+dmg*(o.halfEn?.25:.5));d.energy=Math.min(VS_EMAX,d.energy+dmg*.3);
   const armor=d.giant>0||(d.act&&d.act.armor)||d.grabbedBy>=0;
-  if(!armor&&!o.noStun){let stun=o.stun||14;if(VSC[d.cid].heavy)stun=Math.round(stun*.7);
+  if(!armor&&!o.noStun){let stun=o.stun||14;if(VSC[d.cid].heavy)stun=Math.round(stun*.75);
     d.hurtT=stun;d.act=null;d.guard=false;d.guardT=0;if(o.kb!==0)d.vx=push*(o.kb||1.6);if(o.up){d.vy=-o.up;d.onGround=false;d.flying=false;}}
-  if(o.root)d.st.root=Math.max(d.st.root,o.root);
+  if(o.root)d.st.root=Math.max(d.st.root,d.giant>0?Math.round(o.root*.45):o.root);
   if(o.slow)d.st.slow=Math.max(d.st.slow,o.slow);
   if(o.poison)d.st.poison=Math.max(d.st.poison,o.poison);
-  if(o.weak){d.st.weak=Math.min(5,d.st.weak+o.weak);d.st.weakT=600;vsEv('txt','弱化×'+d.st.weak,d.x,d.y-vsVH(d)-16,'#f472b6',7);}
+  if(o.weak){d.st.weak=Math.min(5,d.st.weak+o.weak);d.st.weakT=480;vsEv('txt','弱化×'+d.st.weak,d.x,d.y-vsVH(d)-16,'#f472b6',7);}
   vsEv('hit',d.x+push*12,d.y-vsVH(d)*.72,o.big?1:0,dmg);
   if(o.word)vsEv('txt',o.word,d.x,d.y-vsVH(d)-20,'#ffd60a',9);
   vs.hitstop=Math.max(vs.hitstop,o.big?5:2);
@@ -2000,6 +2001,7 @@ function vsHit(a,d,dmg,o){o=o||{};if(!d||d.dead)return 0;
   return 3;}
 function vsRawDmg(a,d,dmg,label){if(!d||d.dead)return;d.hp-=dmg;d.flash=8;vsEv('hit',d.x,d.y-vsVH(d)*.6,1,dmg);if(label)vsEv('txt',label,d.x,d.y-vsVH(d)-12,'#a3e635',9);if(d.hp<=0)vsKO(d,a);}
 function vsKO(d,a){if(d.dead)return;d.hp=0;d.dead=true;d.deadT=0;d.act=null;d.guard=false;d.flying=false;d.tiny=false;d.car=false;d.vy=-3.6;d.vx=(a&&a!==d?Math.sign(d.x-a.x):-d.face)*2.2||2.2;d.onGround=false;
+  if(!d.koCounted){d.koCounted=true;vs.kos[1-d.side]++;vs.scores[1-d.side]+=1000;}
   if(d.grabbedBy>=0){const g=vs.f[d.grabbedBy];if(g)g.grab=null;d.grabbedBy=-1;}
   if(d.grab){const v=vs.f[1-d.side];if(v&&v.grabbedBy===d.side)v.grabbedBy=-1;d.grab=null;}
   vsEv('ko',d.x,d.y-30);vsEv('shake',10);vs.hitstop=20;}
@@ -2012,16 +2014,18 @@ function vsShot(f,s,a){const tall=(f.giant>0?1.8:1)*(f.tiny?.35:1);
   const q={id:++vs.pid,side:f.side,type:s.type||'orb',c:s.c||'#fff',x:s.x!=null?s.x:f.x+f.face*(s.ox||14),y:s.y!=null?s.y:f.y-(s.oy||24)*tall,vx:s.vx!=null?s.vx:f.face*(s.sp||4),vy:s.vy||0,g:s.g||0,
     life:s.life||150,r:s.r||5,dmg:s.dmg||5,hit:s.hit||{},homing:s.homing||0,pud:s.pud||null,fall:!!s.fall,boom:!!s.boom,reflected:false};
   if(a&&a.aimY&&s.aim)q.vy=a.aimY*2.2;vs.projs.push(q);return q;}
-function vsCanGrab(o){return o&&!o.dead&&o.inv<=0&&o.rollT<=0&&o.grabbedBy<0&&!o.grab&&!o.tiny&&o.giant<=0&&o.y>=GY-24;}
+function vsCanGrab(o){return o&&!o.dead&&o.inv<=0&&o.rollT<=0&&o.grabbedBy<0&&!o.grab&&!o.tiny&&o.giant<=0&&!(o.act&&o.act.id==='L')&&o.y>=GY-24;}
 function vsGrab(f,o,g){f.grab=Object.assign({t:0,hits:0,cd:0},g);o.grabbedBy=f.side;o.act=null;o.guard=false;o.flying=false;o.esc=0;o.hurtT=0;f.act=null;vsEv('txt','抓住了!',o.x,o.y-vsVH(o)-8,'#fde047',9);vsEv('sfx','whip');}
-function vsRelease(f,o,escaped){if(o){o.grabbedBy=-1;if(!o.dead){o.hurtT=escaped?0:18;o.vx=f.face*(escaped?1:2.6);o.vy=escaped?0:-2.5;o.onGround=escaped;o.inv=Math.max(o.inv,escaped?6:20);}}
+function vsRelease(f,o,escaped){if(o){o.grabbedBy=-1;if(!o.dead){o.hurtT=escaped?0:18;o.vx=f.face*(escaped?1:2.6);o.vy=escaped?0:-2.5;o.onGround=escaped;o.inv=Math.max(o.inv,escaped?10:22);}}
   f.grab=null;if(escaped){f.st.stun=Math.max(f.st.stun,22);vsEv('txt','挣脱!',f.x,f.y-vsVH(f)-8,'#7dd3fc',9);}}
 function vsGrabStep(f,o,i){const g=f.grab;g.t++;if(g.cd>0)g.cd--;if(!o||o.dead){f.grab=null;return;}
-  o.x=clamp(f.x+f.face*(VSC[f.cid].w/2+VSC[o.cid].w/2-2),VS_L,VS_R);o.y=GY;o.vx=0;o.vy=0;o.face=f.face;f.vx=0;
-  const hit=()=>{g.hits++;g.cd=6;f.peiT=8;vsHit(f,o,g.dmg,{unblock:true,force:true,noStun:true,word:'赔!'});};
+  const off=VSC[f.cid].w/2+VSC[o.cid].w/2-2;
+  f.x=clamp(f.x,VS_L+(f.face<0?off:0),VS_R-(f.face>0?off:0));
+  o.x=clamp(f.x+f.face*off,VS_L,VS_R);o.y=GY;o.vx=0;o.vy=0;o.face=f.face;f.vx=0;
+  const hit=()=>{g.hits++;g.cd=7;f.peiT=8;vsHit(f,o,g.dmg,{unblock:true,force:true,noStun:true,halfEn:true,word:'赔!'});};
   if(g.mode==='mash'){if(i.p.punch&&g.cd<=0)hit();}else if(g.t%g.every===0)hit();
   if(!f.grab)return;
-  if(o.esc>=(g.esc||12)){vsRelease(f,o,true);return;}
+  if(o.esc>=(g.esc||10)){vsRelease(f,o,true);return;}
   if(g.hits>=g.max||g.t>=g.tmax)vsRelease(f,o,false);}
 function vsCombo(f,dm,o){const n=dm.length;f.combo=f.comboT>0?(f.combo%n)+1:1;const k=f.combo-1,last=f.combo===n;
   const a0=o.a0||4,a1=(o.a1||9)+(last?2:0);
@@ -2029,121 +2033,132 @@ function vsCombo(f,dm,o){const n=dm.length;f.combo=f.comboT>0?(f.combo%n)+1:1;co
     ho:last?{kb:o.kb3||3,up:o.up3!=null?o.up3:2,big:true,stun:o.stun3||22}:{kb:1.2,stun:o.stun||14}});}
 function vsUpper(f,dmg,h,word){return vsAct(f,{id:'J',kind:'mel',dur:20,a0:3,a1:11,range:30,dmg,an:'punch',mt:'upper',h:h||54,ho:{up:4.6,kb:1,stun:24,big:true,word},fn:(f,a)=>{if(a.t===1){f.tiny=false;if(f.onGround){f.vy=-4.3;f.onGround=false;}}}});}
 function vsDoPound(f){const C=VSC[f.cid],nm={amj:'屁股砸!',dazhuan:'秘法坠星!',antman:'微缩下砸!',hulk:'浩克砸地!',gangdan:'战甲砸地!',raccoon:'扑地砸!',brute:'重锤砸地!',volt:'电击下砸!',octo:'触手砸地!',joker:'小丑砸地!',narrator:'高空踩踏!',wang:'西装砸地!',pastor:'牧师砸地!',thanos:'泰坦砸地!'}[C.id]||'下砸!';
-  const dmg=C.heavy?16:13,rad=C.heavy?66:54;vsEv('txt',nm,f.x,f.y-vsVH(f)-18,'#fde047',8);vsEv('sfx','swing');
+  const dmg=C.heavy?15:13,rad=C.heavy?64:54;vsEv('txt',nm,f.x,f.y-vsVH(f)-18,'#fde047',8);vsEv('sfx','swing');
   return vsAct(f,{id:'D',kind:'cust',dur:75,pound:true,an:'windup',hold:7,fn:(f,a,o)=>{f.vx=0;if(a.t<=a.hold){f.vy=0;return;}
     f.vy=Math.min(f.vy+.85,9.5);
     if(!a.bodyHit&&o&&!o.dead&&overlap(vsBox(f),vsBox(o))){if(vsHit(f,o,dmg,{kb:2.4,up:2.8,stun:22,big:true,word:'砸中!'})>0)a.bodyHit=true;}
     if(f.onGround&&!a.landed){a.landed=true;a.an='punch';a.dur=a.t+10;vsEv('sfx','land');vsEv('shake',5);vsEv('ring',f.x,GY-2,rad,'#fde047');vsEv('dust',f.x,GY);
       if(!a.bodyHit)vs.zones.push({kind:'quake',side:f.side,x:f.x,t:0,rad:6,maxR:rad,sp:5.5,dmg,up:3.2,word:'砸!'});}}});}
 function vsLob(f,o,s){const dx=o?o.x-f.x:f.face*90;return Object.assign({vx:clamp(dx/42,-4,4)||f.face*1.5,vy:-4,g:.19,oy:32,ox:14},s);}
-function vsGdShot(f,o,dmg){let vx=f.face*6.5,vy=0;
+function vsGdShot(f,o,dmg,dur){let vx=f.face*6.5,vy=0;
   if(f.flying&&o&&!o.dead){const dx=o.x-f.x,dy=(o.y-vsVH(o)*.55)-(f.y-24),L=Math.hypot(dx,dy)||1;vx=dx/L*6.5;vy=dy/L*6.5;f.face=Math.sign(dx)||f.face;}
-  return vsAct(f,{id:'K',kind:'shot',dur:14,at:3,shootT:12,shot:{type:'repulsor',dmg,vx,vy,r:5,oy:24,ox:16,homing:f.flying?.12:0,hit:{kb:1.8,stun:16}}});}
-// ---- J 普攻 ----
+  return vsAct(f,{id:'K',kind:'shot',dur:dur||14,at:3,shootT:12,shot:{type:'repulsor',dmg,vx,vy,r:5,oy:24,ox:16,homing:f.flying?.10:0,hit:{kb:1.6,stun:13}}});}
+// ---- J 普攻（14角色平衡版） ----
 function vsDoJ(f,o,i){const id=VSC[f.cid].id,up=i.h.up,dn=i.h.down,air=!f.onGround;
   switch(id){
     case 'amj':if(up)return vsUpper(f,12);if(air)return vsAct(f,{id:'J',kind:'mel',dur:18,a0:3,a1:14,range:32,dmg:11,mt:'airkick',ho:{kb:2.4,stun:18}});return vsCombo(f,[8,8,14],{range:34});
     case 'dazhuan':
-      if(dn&&f.onGround&&f.kcd2<=0){f.kcd2=75;const sd=Math.sign(o.x-f.x)||f.face;f.x=clamp(o.x+sd*22,VS_L,VS_R);f.face=-sd;f.inv=Math.max(f.inv,8);vsEv('sfx','portal');vsEv('ring',f.x,f.y-20,26,'#f59e0b');
-        return vsAct(f,{id:'J',kind:'mel',dur:20,a0:4,a1:12,range:34,dmg:12,mt:'blinkSlash',ho:{kb:2.4,stun:20,big:true,word:'背刺!'}});}
+      if(dn&&f.onGround&&f.kcd2<=0&&o&&!o.dead){f.kcd2=84;const sd=Math.sign(o.x-f.x)||f.face;let tx=o.x+sd*24;if(tx<VS_L+6||tx>VS_R-6)tx=o.x-sd*24;
+        f.x=clamp(tx,VS_L,VS_R);f.face=o.x>=f.x?1:-1;f.inv=Math.max(f.inv,8);vsEv('sfx','portal');vsEv('ring',f.x,f.y-20,26,'#f59e0b');
+        return vsAct(f,{id:'J',kind:'mel',dur:20,a0:4,a1:12,range:34,dmg:12,mt:'blinkSlash',ho:{kb:2.4,stun:18,big:true,word:'背刺!'}});}
       if(up)return vsUpper(f,10,54);
-      return vsAct(f,{id:'J',kind:'shot',dur:13,at:3,mt:'magicCast',aimY:up?-1:(dn&&air?1:0),shot:{type:'magicBolt',dmg:6,sp:4.8,r:4,oy:25,ox:16,aim:true,hit:{stun:10,kb:.8}}});
-    case 'antman':if(f.tiny||up)return vsUpper(f,13,52,'量子上勾!');return vsCombo(f,[8,8,13],{range:28,dur:[12,12,18]});
-    case 'hulk':if(up)return vsUpper(f,14,60);return vsCombo(f,[11,11,19],{range:38,dur:[18,18,26],a0:5,a1:11,kb3:3.6,lunge:1.4});
+      return vsAct(f,{id:'J',kind:'shot',dur:17,at:4,mt:'magicCast',aimY:(dn&&air?1:0),shot:{type:'magicBolt',dmg:5,sp:4.6,r:4,oy:25,ox:16,aim:true,hit:{stun:7,kb:.7}}});
+    case 'antman':if(f.tiny||up)return vsUpper(f,12,52,'量子上勾!');return vsCombo(f,[7,7,12],{range:28,dur:[13,13,20]});
+    case 'hulk':if(up)return vsUpper(f,13,60);return vsCombo(f,[10,10,16],{range:38,dur:[18,18,26],a0:5,a1:11,kb3:3.5,lunge:1.3});
     case 'gangdan':
-      if(f.flying)return vsGdShot(f,o,8);if(up)return vsUpper(f,12);
+      if(f.flying)return vsGdShot(f,o,6,20);if(up)return vsUpper(f,11);
       f.combo=f.comboT>0?(f.combo%3)+1:1;
-      if(f.combo===3)return vsAct(f,{id:'J',kind:'shot',dur:18,at:5,mt:'punch',cb:3,shootT:12,shot:{type:'repulsor',dmg:10,sp:6.5,r:5,oy:24,ox:18,hit:{kb:2.6,stun:20,big:true}}});
+      if(f.combo===3)return vsAct(f,{id:'J',kind:'shot',dur:18,at:5,mt:'punch',cb:3,shootT:12,shot:{type:'repulsor',dmg:10,sp:6.4,r:5,oy:24,ox:18,hit:{kb:2.4,stun:18,big:true}}});
       return vsAct(f,{id:'J',kind:'mel',dur:14,a0:4,a1:9,range:32,dmg:7,mt:'punch',cb:f.combo,chain:true,lunge:1.1,ho:{kb:1.2,stun:14}});
     case 'raccoon':
-      if(up)return vsAct(f,{id:'J',kind:'mel',dur:22,a0:4,a1:14,range:28,dmg:13,mt:'upper',ho:{kb:2.6,up:2.5,stun:20,big:true,word:'飞扑!'},fn:(f,a)=>{if(a.t===1){f.vx=f.face*3.2;f.vy=-3.6;f.onGround=false;}if(a.t<14)f.vx=f.face*3.2;}});
-      if(air)return vsAct(f,{id:'J',kind:'mel',dur:16,a0:3,a1:12,range:26,dmg:10,mt:'airkick',ho:{kb:2,stun:16}});
-      return vsCombo(f,[7,8,13],{range:26,dur:[11,11,16],a0:3,a1:7});
-    case 'brute':return vsCombo(f,[12,16],{range:40,dur:[20,28],a0:6,a1:13,kb3:3.6,lunge:1.6});
-    case 'volt':return vsCombo(f,[8,11],{range:34,dur:[16,20],a0:4,a1:10,stun3:28,kb3:2.2,up3:0});
-    case 'octo':return vsAct(f,{id:'J',kind:'cust',dur:24,an:'tentWind',fn:(f,a,o)=>{f.tentLen=a.t<8?a.t*6:a.t<16?46:Math.max(0,46-(a.t-16)*6);a.an=a.t<8?'tentWind':'punch';
-        if(a.t>=8&&a.t<=15)vsMeleeCheck(f,a,o,54,28,10,{kb:2,stun:16,word:'触手!'});},end:f=>{f.tentLen=0;}});
-    case 'joker':return vsCombo(f,[10,14],{range:40,dur:[18,24],a0:5,a1:12,lunge:1.5});
-    case 'narrator':return vsAct(f,{id:'J',kind:'shot',dur:18,at:4,an:'pistolWind',an2:'pistol',shot:{type:'bullet',dmg:7,sp:6.5,r:3,oy:30,ox:20,hit:{stun:12,kb:1}}});
-    case 'wang':return vsCombo(f,[8,9,13],{range:34,dur:[14,14,20],lunge:1.3});
-    case 'pastor':return vsCombo(f,[10,13],{range:40,dur:[16,22],a0:5,a1:11,lunge:1.5});
-    case 'thanos':return vsCombo(f,[12,16],{range:44,dur:[20,28],a0:6,a1:14,kb3:3.8,lunge:1.5});
+      if(up)return vsAct(f,{id:'J',kind:'mel',dur:22,a0:4,a1:14,range:28,dmg:12,mt:'upper',ho:{kb:2.5,up:2.5,stun:18,big:true,word:'飞扑!'},fn:(f,a)=>{if(a.t===1){f.vx=f.face*3.2;f.vy=-3.6;f.onGround=false;}if(a.t<14)f.vx=f.face*3.2;}});
+      if(air)return vsAct(f,{id:'J',kind:'mel',dur:16,a0:3,a1:12,range:26,dmg:9,mt:'airkick',ho:{kb:2,stun:15}});
+      return vsCombo(f,[6,7,11],{range:26,dur:[12,12,18],a0:3,a1:7});
+    case 'brute':return vsCombo(f,[11,16],{range:40,dur:[18,26],a0:6,a1:13,kb3:3.6,lunge:1.6});
+    case 'volt':return vsCombo(f,[8,11],{range:34,dur:[16,20],a0:4,a1:10,stun3:24,kb3:2.2,up3:0});
+    case 'octo':return vsAct(f,{id:'J',kind:'cust',dur:21,an:'tentWind',fn:(f,a,o)=>{f.tentLen=a.t<7?a.t*7:a.t<14?48:Math.max(0,48-(a.t-14)*7);a.an=a.t<7?'tentWind':'punch';
+        if(a.t>=7&&a.t<=13)vsMeleeCheck(f,a,o,54,28,11,{kb:2,stun:16,word:'触手!'});},end:f=>{f.tentLen=0;}});
+    case 'joker':return vsCombo(f,[11,15],{range:40,dur:[18,24],a0:5,a1:12,lunge:1.5});
+    case 'narrator':if(up)return vsUpper(f,10,48,'枪托!');
+      return vsAct(f,{id:'J',kind:'shot',dur:17,at:4,an:'pistolWind',an2:'pistol',shot:{type:'bullet',dmg:7,sp:7.0,r:3,oy:30,ox:20,hit:{stun:10,kb:1}}});
+    case 'wang':return vsCombo(f,[8,8,13],{range:34,dur:[14,14,20],lunge:1.3});
+    case 'pastor':return vsCombo(f,[10,13],{range:40,dur:[17,23],a0:5,a1:11,lunge:1.5});
+    case 'thanos':return vsCombo(f,[11,15],{range:40,dur:[19,26],a0:6,a1:13,kb3:3.6,lunge:1.5});
   }}
-// ---- K 特技 ----
+// ---- K 特技（14角色平衡版） ----
 function vsDoK(f,o,i){const id=VSC[f.cid].id;
   switch(id){
     case 'amj':{const dx=(i.h.right?1:0)-(i.h.left?1:0),dy=(i.h.down?1:0)-(i.h.up?1:0);let ax=dx,ay=dy;if(!ax&&!ay)ax=f.face;if(!ax&&ay>0&&f.onGround){ax=f.face;ay=0;}if(ax)f.face=ax;
-      const L=Math.hypot(ax,ay)||1;f.shootAng=Math.atan2(ay,Math.abs(ax));f.kcd=34;vsEv('sfx','web');
-      return vsAct(f,{id:'K',kind:'shot',dur:14,at:2,shootT:12,shot:{type:'web',dmg:7,vx:ax/L*5.5,vy:ay/L*5.5,r:5,oy:26,ox:12,hit:{root:42,stun:10,kb:.4,word:'粘住!'}}});}
-    case 'dazhuan':f.kcd=55;return vsAct(f,{id:'K',kind:'shot',dur:28,at:16,shootT:28,shot:{type:'bigOrb',dmg:18,sp:2.4,r:9,oy:25,ox:18,hit:{kb:3,up:2,stun:24,big:true,word:'大魔法球!'}}});
-    case 'antman':f.kcd=75;vsEv('sfx','dash');return vsAct(f,{id:'K',kind:'cust',dur:34,tiny:true,fn:(f,a,o)=>{
+      const L=Math.hypot(ax,ay)||1;f.shootAng=Math.atan2(ay,Math.abs(ax));f.kcd=52;vsEv('sfx','web');
+      return vsAct(f,{id:'K',kind:'shot',dur:14,at:2,shootT:12,shot:{type:'web',dmg:7,vx:ax/L*5.5,vy:ay/L*5.5,r:5,oy:26,ox:12,hit:{root:34,stun:8,kb:.4,word:'粘住!'}}});}
+    case 'dazhuan':f.kcd=66;return vsAct(f,{id:'K',kind:'shot',dur:28,at:16,shootT:28,shot:{type:'bigOrb',dmg:17,sp:2.5,r:9,oy:25,ox:18,boom:true,hit:{kb:3,up:2,stun:22,big:true,word:'大魔法球!'}}});
+    case 'antman':f.kcd=80;vsEv('sfx','dash');return vsAct(f,{id:'K',kind:'cust',dur:34,tiny:true,fn:(f,a,o)=>{
         if(!a.pop){a.tiny=true;f.inv=Math.max(f.inv,2);f.vx=f.face*5.2;
           const past=o&&!o.dead&&(f.face>0?f.x>=o.x+18:f.x<=o.x-18);
           if(past||a.t>=18){a.pop=a.t;a.tiny=false;f.face=o?Math.sign(o.x-f.x)||f.face:f.face;f.vx=0;a.mt='upper';a.dur=a.t+14;vsEv('ring',f.x,f.y-14,22,'#38bdf8');}}
-        else if(a.t-a.pop<=9){vsMeleeCheck(f,a,o,30,52,14,{up:4.8,stun:26,big:true,word:'背后变大!'});}}});
-    case 'hulk':f.kcd=72;f.kcdMax=72;return vsAct(f,{id:'K',kind:'cust',dur:26,fn:(f,a,o)=>{if(a.t<=14)f.vx=f.face*3.6;
-        if(a.t>=3&&a.t<=16&&!a.hit){const g=f.giant>0?1.8:1,box={x:f.face>0?f.x:f.x-36*g,y:f.y-50,w:36*g,h:50};if(overlap(box,vsBox(o))&&vsCanGrab(o)){a.hit=true;vsGrab(f,o,{mode:'mash',max:7,dmg:5,tmax:120,esc:13});}}}});
-    case 'gangdan':f.kcd=22;vsEv('sfx','zap');return vsGdShot(f,o,9);
-    case 'raccoon':f.kcd=40;vsEv('sfx','zako');return vsAct(f,{id:'K',kind:'shot',dur:16,at:4,shootT:14,shot:{type:'zako',dmg:3,sp:3.4,r:7,oy:18,ox:14,hit:{weak:1,stun:8,kb:.5}}});
-    case 'brute':f.kcd=72;f.kcdMax=72;return vsAct(f,{id:'K',kind:'cust',dur:42,armor:true,an:'chargeWind',fn:(f,a,o)=>{
-        if(a.t<10){a.an='chargeWind';f.vx=0;}else if(a.t<34){if(a.t===10)vsEv('sfx','dash');a.an='charging';f.vx=f.face*4.6;vsMeleeCheck(f,a,o,38,0,16,{kb:3.6,up:2.6,stun:26,big:true,word:'冲撞!'});}else a.an='punch';}});
-    case 'volt':f.kcd=55;return vsAct(f,{id:'K',kind:'shot',dur:24,at:12,an:'shootWind',an2:'shooting',shots:[-1,0,1].map(v=>({type:'orb',c:'#facc15',dmg:6,sp:3.8,vy:v,r:4,oy:22,ox:18,hit:{stun:14,kb:1}}))});
-    case 'octo':f.kcd=60;return vsAct(f,{id:'K',kind:'cust',dur:32,an:'shooting',fn:(f,a,o)=>{if(a.t%6===2&&a.t>=8&&a.t<=26){const dx=o.x-f.x,dy=(o.y-vsVH(o)*.55)-(f.y-26),L=Math.hypot(dx,dy)||1;
-        vsShot(f,{type:'orb',c:'#22d3ee',dmg:5,vx:dx/L*3.8,vy:dy/L*3.8,r:4,oy:26,ox:18,homing:.03,hit:{stun:12,kb:.8}});vsEv('sfx','zap');}}});
-    case 'joker':f.kcd=50;return vsAct(f,{id:'K',kind:'shot',dur:22,at:10,an:'sauceWind',an2:'sauce',shot:vsLob(f,o,{type:'choco',dmg:10,r:5,pud:'choco',hit:{kb:1.6,stun:18,slow:120}})});
-    case 'narrator':f.kcd=50;vsEv('sfx','shoot');return vsAct(f,{id:'K',kind:'shot',dur:22,at:6,an:'pistol',shots:[-.22,0,.22].map(t=>({type:'bullet',dmg:6,vx:Math.cos(t)*6*f.face,vy:Math.sin(t)*6,r:3,oy:30,ox:20,hit:{stun:12,kb:1}}))});
-    case 'wang':f.kcd=80;f.kcdMax=80;return vsAct(f,{id:'K',kind:'cust',dur:28,an:'grabWind',fn:(f,a,o)=>{a.an=a.t<6?'grabWind':'grabLunge';if(a.t>=6&&a.t<=18)f.vx=f.face*3.4;
-        if(a.t>=6&&a.t<=20&&!a.hit){const box={x:f.face>0?f.x:f.x-34,y:f.y-44,w:34,h:44};if(overlap(box,vsBox(o))&&vsCanGrab(o)){a.hit=true;vsGrab(f,o,{mode:'auto',max:3,dmg:8,every:18,tmax:70,esc:11});}}}});
-    case 'pastor':f.kcd=50;f.kcdMax=50;return vsAct(f,{id:'K',kind:'shot',dur:22,at:8,an:'drinkWind',an2:'drink',shot:vsLob(f,o,{type:'shibama',dmg:8,r:5,pud:'poison',hit:{poison:150,stun:14,kb:1.2}})});
-    case 'thanos':{const s=f.stone%3;f.stone++;f.kcd=62;
-      if(s===0)return vsAct(f,{id:'K',kind:'cust',dur:46,an:'powerWind',fn:(f,a,o)=>{if(a.t<22)a.an='powerWind';else if(a.t<36){if(a.t===22)vsEv('sfx','beam');a.an='powerFire';vsBeamHit(f,a,o,f.y-31,f.y-11,15,{kb:2.6,stun:22,big:true,high:true,word:'力量宝石!'});}else a.an='idle';}});
-      if(s===1)return vsAct(f,{id:'K',kind:'cust',dur:30,an:'spaceWind',fn:(f,a,o)=>{if(a.t===14){vsEv('sfx','portal');vsShot(f,{type:'meteor',x:o.x,y:-14,vx:0,vy:3.6,dmg:14,r:8,fall:true,boom:true,hit:{kb:2,up:2.5,stun:22,big:true,word:'空间宝石!'}});}}});
-      return vsAct(f,{id:'K',kind:'shot',dur:26,at:10,an:'realityWind',an2:'punch',shots:[-.25,0,.25].map(t=>({type:'reality',dmg:6,vx:Math.cos(t)*4.6*f.face,vy:Math.sin(t)*4.6,r:4,oy:30,ox:22,hit:{stun:14,kb:1.2}}))});}
+        else if(a.t-a.pop<=9){vsMeleeCheck(f,a,o,30,52,13,{up:4.6,stun:22,big:true,word:'背后变大!'});}}});
+    case 'hulk':f.kcd=96;f.kcdMax=96;return vsAct(f,{id:'K',kind:'cust',dur:26,fn:(f,a,o)=>{if(a.t<=14)f.vx=f.face*3.5;
+        if(a.t>=3&&a.t<=16&&!a.hit){const g=f.giant>0?1.8:1,box={x:f.face>0?f.x:f.x-36*g,y:f.y-50,w:36*g,h:50};if(overlap(box,vsBox(o))&&vsCanGrab(o)){a.hit=true;vsGrab(f,o,{mode:'mash',max:5,dmg:5,tmax:100,esc:8});}}}});
+    case 'gangdan':f.kcd=44;vsEv('sfx','zap');return vsGdShot(f,o,10,14);
+    case 'raccoon':f.kcd=48;vsEv('sfx','zako');return vsAct(f,{id:'K',kind:'shot',dur:16,at:4,shootT:14,shot:{type:'zako',dmg:3,sp:3.5,r:7,oy:18,ox:14,hit:{weak:1,stun:8,kb:.5}}});
+    case 'brute':f.kcd=64;f.kcdMax=64;return vsAct(f,{id:'K',kind:'cust',dur:42,armor:true,an:'chargeWind',fn:(f,a,o)=>{
+        if(a.t<10){a.an='chargeWind';f.vx=0;}else if(a.t<34){if(a.t===10)vsEv('sfx','dash');a.an='charging';f.vx=f.face*5.0;vsMeleeCheck(f,a,o,40,0,18,{kb:3.8,up:2.8,stun:26,big:true,word:'冲撞!'});}else a.an='punch';}});
+    case 'volt':f.kcd=56;return vsAct(f,{id:'K',kind:'shot',dur:24,at:12,an:'shootWind',an2:'shooting',shots:[-1,0,1].map(v=>({type:'orb',c:'#facc15',dmg:6,sp:3.8,vy:v,r:4,oy:22,ox:18,hit:{stun:13,kb:1}}))});
+    case 'octo':f.kcd=58;return vsAct(f,{id:'K',kind:'cust',dur:32,an:'shooting',fn:(f,a,o)=>{if(a.t%6===2&&a.t>=8&&a.t<=26){const dx=(o?o.x:f.x+f.face*80)-f.x,dy=(o?o.y-vsVH(o)*.55:GY-26)-(f.y-26),L=Math.hypot(dx,dy)||1;
+        vsShot(f,{type:'orb',c:'#22d3ee',dmg:5,vx:dx/L*3.8,vy:dy/L*3.8,r:4,oy:26,ox:18,homing:.03,hit:{stun:11,kb:.8}});vsEv('sfx','zap');}}});
+    case 'joker':f.kcd=48;return vsAct(f,{id:'K',kind:'shot',dur:22,at:10,an:'sauceWind',an2:'sauce',shot:vsLob(f,o,{type:'choco',dmg:11,r:5,pud:'choco',hit:{kb:1.6,stun:18,slow:120}})});
+    case 'narrator':f.kcd=52;vsEv('sfx','shoot');return vsAct(f,{id:'K',kind:'shot',dur:22,at:6,an:'pistol',shots:[-.22,0,.22].map(t=>({type:'bullet',dmg:6,vx:Math.cos(t)*6.2*f.face,vy:Math.sin(t)*6.2,r:3,oy:30,ox:20,hit:{stun:11,kb:1}}))});
+    case 'wang':f.kcd=88;f.kcdMax=88;return vsAct(f,{id:'K',kind:'cust',dur:28,an:'grabWind',fn:(f,a,o)=>{a.an=a.t<6?'grabWind':'grabLunge';if(a.t>=6&&a.t<=18)f.vx=f.face*3.4;
+        if(a.t>=6&&a.t<=20&&!a.hit){const box={x:f.face>0?f.x:f.x-34,y:f.y-44,w:34,h:44};if(overlap(box,vsBox(o))&&vsCanGrab(o)){a.hit=true;vsGrab(f,o,{mode:'auto',max:3,dmg:8,every:18,tmax:70,esc:8});}}}});
+    case 'pastor':f.kcd=56;f.kcdMax=56;return vsAct(f,{id:'K',kind:'shot',dur:22,at:8,an:'drinkWind',an2:'drink',shot:vsLob(f,o,{type:'shibama',dmg:8,r:5,pud:'poison',hit:{poison:140,stun:14,kb:1.2}})});
+    case 'thanos':{const s=f.stone%3;f.stone++;f.kcd=58;
+      if(s===0)return vsAct(f,{id:'K',kind:'cust',dur:46,an:'powerWind',fn:(f,a,o)=>{if(a.t<22)a.an='powerWind';else if(a.t<36){if(a.t===22)vsEv('sfx','beam');a.an='powerFire';vsBeamHit(f,a,o,f.y-31,f.y-11,14,{kb:2.6,stun:20,big:true,high:true,word:'力量宝石!'});}else a.an='idle';}});
+      if(s===1)return vsAct(f,{id:'K',kind:'cust',dur:30,an:'spaceWind',fn:(f,a,o)=>{if(a.t===14&&o&&!o.dead){vsEv('sfx','portal');vsShot(f,{type:'meteor',x:o.x,y:-14,vx:0,vy:3.6,dmg:14,r:8,fall:true,boom:true,hit:{kb:2,up:2.5,stun:20,big:true,word:'空间宝石!'}});}}});
+      return vsAct(f,{id:'K',kind:'shot',dur:26,at:10,an:'realityWind',an2:'punch',shots:[-.25,0,.25].map(t=>({type:'reality',dmg:5,vx:Math.cos(t)*4.6*f.face,vy:Math.sin(t)*4.6,r:4,oy:30,ox:22,hit:{stun:12,kb:1.1}}))});}
   }}
-// ---- L 大招（满能量 100） ----
+// ---- L 大招（满能量 100 · 全员价值对齐 38~46） ----
 function vsLeap(f,o,vy){f.vy=vy;f.onGround=false;f.vx=o?clamp((o.x-f.x)/42,-3,3):0;}
 function vsDoL(f,o,i){const id=VSC[f.cid].id,nm={amj:'超级肚皮砸!!!',dazhuan:'时间宝石·加速消化系统!',antman:'巨人化!!!',hulk:'浩克大地震!!!',gangdan:'方舟主炮!!!',raccoon:'白袜杂口舞!',brute:'泰山压顶!!!',volt:'十万伏特!!!',octo:'触手狂舞!!!',joker:'领域展开！67餐厅',narrator:'子弹管够!!!',wang:'双倍来赔!!!',pastor:'马戏团车出动!',thanos:'我要打响指了！'}[id];
   vsEv('txt',nm,f.x,f.y-vsVH(f)-14,VSC[f.cid].col,11);vsEv('sfx','special');vsEv('shake',3);
   const quake=(maxR,dmg,sp)=>{vs.zones.push({kind:'quake',side:f.side,x:f.x,t:0,rad:4,maxR,sp:sp||5,dmg,up:4.5,word:'震!'});vsEv('boom',f.x,GY-6);vsEv('shake',9);vsEv('sfx','land');};
   switch(id){
     case 'amj':return vsAct(f,{id:'L',kind:'cust',dur:95,pound:true,armor:true,sp:1,fn:(f,a,o)=>{if(a.t===1)vsLeap(f,o,-7.2);
-      if(f.vy>1.2&&!a.bodyHit&&o&&!o.dead&&overlap(vsBox(f),vsBox(o))){if(vsHit(f,o,42,{kb:3.2,up:4,stun:28,big:true,word:'肚皮暴砸!'})>0)a.bodyHit=true;}
-      if(a.t>8&&f.onGround&&!a.landed){a.landed=true;if(a.bodyHit){vsEv('boom',f.x,GY-6);vsEv('shake',9);vsEv('sfx','land');vsEv('ring',f.x,GY-2,96,'#ffd60a');}else quake(96,42,5.5);a.dur=a.t+14;}}});
+      if(f.vy>1.2&&!a.bodyHit&&o&&!o.dead&&overlap(vsBox(f),vsBox(o))){if(vsHit(f,o,40,{kb:3.2,up:4,stun:28,big:true,word:'肚皮暴砸!'})>0)a.bodyHit=true;}
+      if(a.t>8&&f.onGround&&!a.landed){a.landed=true;if(a.bodyHit){vsEv('boom',f.x,GY-6);vsEv('shake',9);vsEv('sfx','land');vsEv('ring',f.x,GY-2,96,'#ffd60a');}else quake(96,40,5.5);a.dur=a.t+14;}}});
     case 'hulk':return vsAct(f,{id:'L',kind:'cust',dur:95,pound:true,armor:true,sp:1,fn:(f,a,o)=>{if(a.t===1){f.vy=-7.4;f.onGround=false;f.vx=0;}
-      if(f.vy>1.2&&!a.bodyHit&&o&&!o.dead&&overlap(vsBox(f),vsBox(o))){if(vsHit(f,o,44,{kb:3.4,up:4.5,stun:30,big:true,word:'浩克重砸!'})>0)a.bodyHit=true;}
-      if(a.t>8&&f.onGround&&!a.landed){a.landed=true;if(a.bodyHit){vsEv('boom',f.x,GY-6);vsEv('shake',10);vsEv('sfx','land');}else quake(330,44,6);a.dur=a.t+16;}}});
+      if(f.vy>1.2&&!a.bodyHit&&o&&!o.dead&&overlap(vsBox(f),vsBox(o))){if(vsHit(f,o,42,{kb:3.4,up:4.5,stun:30,big:true,word:'浩克重砸!'})>0)a.bodyHit=true;}
+      if(a.t>8&&f.onGround&&!a.landed){a.landed=true;if(a.bodyHit){vsEv('boom',f.x,GY-6);vsEv('shake',10);vsEv('sfx','land');}else quake(330,42,6);a.dur=a.t+16;}}});
     case 'brute':return vsAct(f,{id:'L',kind:'cust',dur:95,armor:true,an:'windup',fn:(f,a,o)=>{if(a.t===1)vsLeap(f,o,-7);
-      if(f.vy>1.2&&!a.bodyHit&&o&&!o.dead&&overlap(vsBox(f),vsBox(o))){if(vsHit(f,o,42,{kb:3.2,up:4,stun:28,big:true,word:'压顶!'})>0)a.bodyHit=true;}
-      if(a.t>8&&f.onGround&&!a.landed){a.landed=true;a.an='punch';if(a.bodyHit){vsEv('boom',f.x,GY-6);vsEv('shake',9);vsEv('sfx','land');}else quake(96,42,5.5);a.dur=a.t+16;}}});
-    case 'dazhuan':return vsAct(f,{id:'L',kind:'cust',dur:40,sp:3,fn:(f,a,o)=>{if(a.t===1)vsEv('sfx','time');if(a.t===24){
-        if(o.inv>0||o.rollT>0||o.dead)vsEv('txt','闪避了!',o.x,o.y-vsVH(o)-10,'#7dd3fc',9);else{o.st.poop=90;o.act=null;o.guard=false;o.flying=false;vsEv('txt','拉裤兜!',o.x,o.y-vsVH(o)-10,'#a3e635',11);vsEv('ring',o.x,o.y-20,30,'#22c55e');}}}});
-    case 'antman':return vsAct(f,{id:'L',kind:'cust',dur:26,armor:true,fn:(f,a)=>{if(a.t===1){f.giant=360;vsEv('ring',f.x,f.y-30,46,'#38bdf8');vsEv('sfx','boss');}}});
-    case 'gangdan':return vsAct(f,{id:'L',kind:'cust',dur:40,sp:4,fn:(f,a,o)=>{f.vx=0;if(a.t===14)vsEv('sfx','beam');if(a.t>=14&&a.t<=31)vsBeamHit(f,a,o,f.y-30,f.y-16,38,{kb:3.4,up:2,stun:28,big:true,high:true,word:'主炮!'});
-        if(a.t===10)for(let k=0;k<4;k++)vsShot(f,{type:'repulsor',dmg:5,vx:-f.face*(1+k*.6),vy:-2.6-k*.4,r:4,oy:30,ox:-4,homing:.16,life:170,hit:{stun:10,kb:1}});}});
-    case 'raccoon':return vsAct(f,{id:'L',kind:'cust',dur:80,armor:true,sp:5,fn:(f,a,o)=>{f.vx=0;if(a.t===1){vsEv('sfx','dance');o.st.vuln=480;
-        if(Math.abs(o.x-f.x)<150&&o.inv<=0&&o.rollT<=0&&o.grabbedBy<0){o.st.charm=45;o.act=null;o.guard=false;vsEv('txt','♥ 魅惑 ♥',o.x,o.y-vsVH(o)-12,'#f43f5e',10);}
-        vsEv('txt','易伤+40%',o.x,o.y-vsVH(o)-22,'#f472b6',8);}if(a.t%20===10){vsEv('txt',a.t%40===10?'杂口!':'杂口~',f.x+(Math.random()-.5)*20,f.y-44,'#f472b6',8);if(a.t%40===10)vsEv('sfx','zako');}}});
-    case 'volt':return vsAct(f,{id:'L',kind:'cust',dur:90,an:'shooting',fn:(f,a,o)=>{if(a.t%16===10&&a.t<=74)vs.zones.push({kind:'bolt',side:f.side,x:clamp(o.x+(o.vx||0)*8,VS_L,VS_R),t:0,warn:26,dmg:10});}});
+      if(f.vy>1.2&&!a.bodyHit&&o&&!o.dead&&overlap(vsBox(f),vsBox(o))){if(vsHit(f,o,44,{kb:3.4,up:4,stun:28,big:true,word:'压顶!'})>0)a.bodyHit=true;}
+      if(a.t>8&&f.onGround&&!a.landed){a.landed=true;a.an='punch';if(a.bodyHit){vsEv('boom',f.x,GY-6);vsEv('shake',9);vsEv('sfx','land');}else quake(110,44,5.8);a.dur=a.t+16;}}});
+    case 'dazhuan':return vsAct(f,{id:'L',kind:'cust',dur:40,sp:3,fn:(f,a,o)=>{if(a.t===1)vsEv('sfx','time');if(a.t===24&&o){
+        if(o.inv>0||o.rollT>0||o.dead)vsEv('txt','闪避了!',o.x,o.y-vsVH(o)-10,'#7dd3fc',9);
+        else if(o.act&&o.act.id==='L'){vsRawDmg(f,o,Math.round(o.maxhp*.14),'霸体抗控 -14%');vsEv('ring',o.x,o.y-20,30,'#22c55e');}
+        else{o.st.poop=60;o.act=null;o.guard=false;o.flying=false;vsEv('txt','拉裤兜!',o.x,o.y-vsVH(o)-10,'#a3e635',11);vsEv('ring',o.x,o.y-20,30,'#22c55e');}}}});
+    case 'antman':return vsAct(f,{id:'L',kind:'cust',dur:26,armor:true,fn:(f,a)=>{if(a.t===1){f.giant=270;vsEv('ring',f.x,f.y-30,46,'#38bdf8');vsEv('sfx','boss');}}});
+    case 'gangdan':return vsAct(f,{id:'L',kind:'cust',dur:40,sp:4,fn:(f,a,o)=>{f.vx=0;if(a.t===14)vsEv('sfx','beam');if(a.t>=14&&a.t<=31)vsBeamHit(f,a,o,f.y-30,f.y-16,30,{kb:3.4,up:2,stun:26,big:true,high:true,word:'主炮!'});
+        if(a.t===10)for(let k=0;k<4;k++)vsShot(f,{type:'repulsor',dmg:4,vx:-f.face*(1+k*.6),vy:-2.6-k*.4,r:4,oy:30,ox:-4,homing:.14,life:160,hit:{stun:9,kb:.9}});}});
+    case 'raccoon':return vsAct(f,{id:'L',kind:'cust',dur:72,armor:true,sp:5,fn:(f,a,o)=>{f.vx=0;if(a.t===1){vsEv('sfx','dance');
+        f.hp=Math.min(f.maxhp,f.hp+15);vsEv('txt','+15 HP',f.x,f.y-vsVH(f)-10,'#4ade80',8);
+        if(o&&!o.dead){o.st.vuln=390;
+          if(Math.abs(o.x-f.x)<150&&o.inv<=0&&o.rollT<=0&&o.grabbedBy<0&&!(o.act&&o.act.id==='L')){o.st.charm=45;o.act=null;o.guard=false;vsEv('txt','♥ 魅惑 ♥',o.x,o.y-vsVH(o)-12,'#f43f5e',10);}
+          vsEv('txt','易伤+35%',o.x,o.y-vsVH(o)-22,'#f472b6',8);}}if(a.t%20===10){vsEv('txt',a.t%40===10?'杂口!':'杂口~',f.x+(Math.random()-.5)*20,f.y-44,'#f472b6',8);if(a.t%40===10)vsEv('sfx','zako');}}});
+    case 'volt':return vsAct(f,{id:'L',kind:'cust',dur:90,an:'shooting',fn:(f,a,o)=>{if(a.t%16===10&&a.t<=74&&o&&!o.dead)vs.zones.push({kind:'bolt',side:f.side,x:clamp(o.x+(o.vx||0)*8,VS_L,VS_R),t:0,warn:26,dmg:9});}});
     case 'octo':return vsAct(f,{id:'L',kind:'cust',dur:80,an:'tentWind',fn:(f,a,o)=>{
-        if(!a.caught){f.tentLen=a.t<10?0:a.t<26?(a.t-10)*8:Math.max(0,128-(a.t-26)*10);if(a.t>=14&&a.t<=28&&!a.tried){const reach=f.tentLen+10,b=vsBox(o);
-            const inR=f.face>0?(b.x<f.x+reach&&b.x+b.w>f.x):(b.x+b.w>f.x-reach&&b.x<f.x);if(inR&&b.y+b.h>GY-26){a.tried=true;if(vsHit(f,o,6,{stun:60,kb:0,word:'抓住!'})===3){a.caught=true;a.ct=a.t;}}}}
-        else{f.tentLen=Math.max(20,Math.abs(o.x-f.x)-6);a.an='punch';o.st.stun=Math.max(o.st.stun,10);if((a.t-a.ct)%8===0&&a.t-a.ct<=40)vsHit(f,o,8,{unblock:true,force:true,stun:12,kb:0});}},end:f=>{f.tentLen=0;}});
-    case 'joker':return vsAct(f,{id:'L',kind:'cust',dur:90,an:'rainWind',fn:(f,a,o)=>{if(a.t===1)vsEv('sfx','domain');if(a.t>=14&&a.t<=86&&a.t%6===2){vsShot(f,{type:'choco',x:clamp(o.x+(Math.random()-.5)*120,VS_L,VS_R),y:-10,vx:0,vy:3.2,g:.05,dmg:6,r:5,fall:true,pud:'choco',hit:{stun:12,kb:.6,slow:90}});}}});
-    case 'narrator':return vsAct(f,{id:'L',kind:'cust',dur:80,an:'pistol',fn:(f,a,o)=>{if(a.t>=8&&a.t%6===2&&a.t<=74){const dx=o.x-f.x,dy=(o.y-vsVH(o)*.55)-(f.y-30),L=Math.hypot(dx,dy)||1;f.face=Math.sign(dx)||f.face;
-        vsShot(f,{type:'bullet',dmg:4,vx:dx/L*6.5,vy:dy/L*6.5,r:3,oy:30,ox:20,hit:{stun:8,kb:.6}});vsEv('sfx','shoot');}}});
+        if(!a.caught){f.tentLen=a.t<10?0:a.t<26?(a.t-10)*8:Math.max(0,128-(a.t-26)*10);if(a.t>=14&&a.t<=28&&!a.tried&&o&&!o.dead){const reach=f.tentLen+10,b=vsBox(o);
+            const inR=f.face>0?(b.x<f.x+reach&&b.x+b.w>f.x):(b.x+b.w>f.x-reach&&b.x<f.x);if(inR&&b.y+b.h>GY-26){a.tried=true;
+              if(o.giant>0||(o.act&&o.act.id==='L')){vsHit(f,o,24,{kb:2.5,stun:20,big:true,word:'触手重击!'});}
+              else if(vsHit(f,o,6,{stun:60,kb:0,word:'抓住!'})===3){a.caught=true;a.ct=a.t;}}}}
+        else if(!o||o.dead||Math.abs(o.x-f.x)>155){f.tentLen=0;a.dur=a.t;}
+        else{f.tentLen=Math.max(20,Math.abs(o.x-f.x)-6);a.an='punch';o.st.stun=Math.max(o.st.stun,10);if((a.t-a.ct)%8===0&&a.t-a.ct<=40)vsHit(f,o,7,{unblock:true,force:true,halfEn:true,stun:12,kb:0});}},end:f=>{f.tentLen=0;}});
+    case 'joker':return vsAct(f,{id:'L',kind:'cust',dur:90,an:'rainWind',fn:(f,a,o)=>{if(a.t===1)vsEv('sfx','domain');if(a.t>=14&&a.t<=86&&a.t%6===2){const idx=((a.t-14)/6)|0,aimed=idx%4===0;
+        const bx=o&&!o.dead?o.x:160,tx=clamp(bx+(Math.random()-.5)*(aimed?36:164),VS_L,VS_R);
+        vsShot(f,{type:'choco',x:tx,y:-10,vx:0,vy:3.3,g:.05,dmg:7,r:5,fall:true,pud:'choco',hit:{stun:11,kb:.6,slow:90}});}}});
+    case 'narrator':return vsAct(f,{id:'L',kind:'cust',dur:76,an:'pistol',fn:(f,a,o)=>{if(a.t>=8&&a.t%6===2&&a.t<=68&&o&&!o.dead){const dx=o.x-f.x,dy=(o.y-vsVH(o)*.55)-(f.y-30),L=Math.hypot(dx,dy)||1;f.face=Math.sign(dx)||f.face;
+        vsShot(f,{type:'bullet',dmg:4,vx:dx/L*6.6,vy:dy/L*6.6,r:3,oy:30,ox:20,hit:{stun:8,kb:.6}});vsEv('sfx','shoot');}}});
     case 'wang':return vsAct(f,{id:'L',kind:'cust',dur:60,armor:true,an:'grabWind',fn:(f,a,o)=>{a.an=a.t<10?'grabWind':'charging';if(a.t>=10&&a.t<=54){f.vx=f.face*5;
-        const box={x:f.face>0?f.x:f.x-26,y:f.y-44,w:26,h:44};if(!a.hit&&overlap(box,vsBox(o))&&vsCanGrab(o)){a.hit=true;vsGrab(f,o,{mode:'auto',max:5,dmg:7,every:14,tmax:90,esc:16});}}}});
+        const box={x:f.face>0?f.x:f.x-34,y:f.y-44,w:34,h:44};if(!a.hit&&overlap(box,vsBox(o))&&vsCanGrab(o)){a.hit=true;vsGrab(f,o,{mode:'auto',max:5,dmg:8,every:14,tmax:90,esc:12});}}}});
     case 'pastor':return vsAct(f,{id:'L',kind:'cust',dur:76,armor:true,an:'carWind',fn:(f,a,o)=>{f.car=a.t<64;if(a.t===1)vsEv('sfx','honk');
-        if(a.t<12){a.an='carWind';f.vx=0;}else if(a.t<60){a.an='charging';f.vx=f.face*5.2;vsMeleeCheck(f,a,o,44,42,24,{kb:4,up:3,stun:28,big:true,word:'车撞!'});}
-        else{f.vx=0;a.an='healWind';if(a.t===66){f.hp=Math.min(f.maxhp,f.hp+24);vsEv('txt','+24 回血药剂',f.x,f.y-vsVH(f)-10,'#4ade80',9);vsEv('sfx','heal');}}},end:f=>{f.car=false;}});
-    case 'thanos':return vsAct(f,{id:'L',kind:'cust',dur:70,an:'infinityWind',fn:(f,a,o)=>{f.vx=0;a.an=a.t<52?'infinityWind':'idle';if(a.t===52){vsEv('sfx','snap');vsEv('flash',18);vsEv('txt','啪！',f.x,f.y-vsVH(f)-14,'#fde047',16);
-        if(o.dead||o.inv>0||o.rollT>0)vsEv('txt','躲过响指!',o.x,o.y-vsVH(o)-10,'#7dd3fc',9);else vsRawDmg(f,o,Math.round(o.maxhp*.22),'响指 -22%');}}});
+        if(a.t<12){a.an='carWind';f.vx=0;}else if(a.t<60){a.an='charging';f.vx=f.face*5.2;vsMeleeCheck(f,a,o,44,42,22,{kb:4,up:3,stun:26,big:true,word:'车撞!'});}
+        else{f.vx=0;a.an='healWind';if(a.t===66){f.hp=Math.min(f.maxhp,f.hp+22);vsEv('txt','+22 回血药剂',f.x,f.y-vsVH(f)-10,'#4ade80',9);vsEv('sfx','heal');}}},end:f=>{f.car=false;}});
+    case 'thanos':return vsAct(f,{id:'L',kind:'cust',dur:70,an:'infinityWind',fn:(f,a,o)=>{f.vx=0;a.an=a.t<52?'infinityWind':'idle';if(a.t===52&&o){vsEv('sfx','snap');vsEv('flash',18);vsEv('txt','啪！',f.x,f.y-vsVH(f)-14,'#fde047',16);
+        if(o.dead||o.inv>0||o.rollT>0)vsEv('txt','躲过响指!',o.x,o.y-vsVH(o)-10,'#7dd3fc',9);else{const sd=clamp(Math.round(o.maxhp*.15),38,50);vsRawDmg(f,o,sd,'响指 -'+sd);}}}});
   }}
 
 function vsDoRoll(f,dir){
   const C=VSC[f.cid];f.face=dir||f.face;f.guard=false;f.guardT=0;f.act=null;
   if(C.id==='volt'){
-    vsEv('ring',f.x,f.y-22,22,'#fde047');f.x=clamp(f.x+f.face*64,VS_L,VS_R);f.inv=Math.max(f.inv,16);f.rollCD=44;
+    vsEv('ring',f.x,f.y-22,22,'#fde047');f.x=clamp(f.x+f.face*56,VS_L,VS_R);f.inv=Math.max(f.inv,16);f.rollCD=46;
     vsEv('ring',f.x,f.y-22,26,'#fde047');vsEv('sfx','zap');vsEv('txt','闪现!',f.x,f.y-vsVH(f)-8,'#fde047',8);return;}
   f.rollT=16;f.rollCD=38;f.inv=Math.max(f.inv,16);f.vx=f.face*4.1;vsEv('sfx',C.id==='gangdan'?'jet':'roll');vsEv('dust',f.x,GY);
 }
@@ -2185,7 +2200,7 @@ function vsUpdateFighter(f,o,i){
   if(i.p.punch)f.buf.j=8;if(i.p.web)f.buf.k=8;if(i.p.special)f.buf.l=8;if(i.p.down)f.buf.d=8;
   if(st.root>0)st.root--;if(st.slow>0)st.slow--;if(st.stun>0)st.stun--;if(st.charm>0)st.charm--;if(st.vuln>0)st.vuln--;
   if(st.weakT>0&&--st.weakT===0)st.weak=0;
-  if(st.poop>0){st.poop--;if(st.poop===0&&!f.dead)vsRawDmg(o,f,Math.round(f.maxhp*.15),'拉裤兜 -15%');}
+  if(st.poop>0){st.poop--;if(st.poop===0&&!f.dead)vsRawDmg(o,f,Math.round(f.maxhp*.14),'拉裤兜 -14%');}
   if(st.poison>0&&!f.dead){st.poison--;st.pTick++;if(st.pTick>=45){st.pTick=0;f.hp-=4;f.flash=4;vsEv('txt','-4 毒',f.x,f.y-vsVH(f)-8,'#4ade80',7);if(f.hp<=0){vsKO(f,o);return;}}}
   if(f.dead){f.deadT++;f.vy+=.3;f.x=clamp(f.x+f.vx,VS_L,VS_R);f.vx*=.94;f.y+=f.vy;if(f.y>=GY){f.y=GY;f.vy=0;}return;}
   if(f.grabbedBy>=0){
@@ -2202,6 +2217,7 @@ function vsUpdateFighter(f,o,i){
   f.tiny=(C.id==='antman'&&f.giant<=0&&((i.h.down&&f.onGround&&!f.act&&!f.guard)||!!actTiny));
   if(f.act){
     if(i.p.punch&&f.act.chain)f.bufJ=10;
+    if(f.flying){f.flyAge++;f.energy=Math.max(0,f.energy-.28);if(f.energy<=0)f.flying=false;}
     vsActStep(f,o,i);
     if(!f.flying&&!(f.act&&f.act.hold&&f.act.t<=f.act.hold)){f.vy+=.3;f.y+=f.vy;if(f.y>=GY){f.y=GY;f.vy=0;f.onGround=true;}}
     f.x=clamp(f.x+f.vx,VS_L,VS_R);f.vx*=(f.act&&f.act.kind==='cust')?.96:.82;
@@ -2241,14 +2257,15 @@ function vsUpdateFighter(f,o,i){
   // 被动回能（略提速，确保每局都能爽快放出大招）
   if(f.energy<VS_EMAX)f.energy=Math.min(VS_EMAX,f.energy+.075);
   // 出招判定：L > 空中下砸 > K > J（支持 8 帧缓冲）
+  const showTip=vs.mode==='online'||vs.mode==='local'||f.side===0;
   if(f.buf.l>0){
     if(f.energy>=VS_SUPER){f.buf.l=0;f.energy-=VS_SUPER;f.flying=false;if(o&&!o.dead)f.face=o.x>=f.x?1:-1;vsDoL(f,o,i);return;}
-    else if(i.p.special&&f.cdMsgT<=0&&(vs.mode==='online'||f.side===0)){f.cdMsgT=36;vsEv('txt','能量不足 '+Math.floor(f.energy)+'/100',f.x,f.y-vsVH(f)-10,'#94a3b8',6.8);vsEv('sfx','tick');}
+    else if(i.p.special&&f.cdMsgT<=0&&showTip){f.cdMsgT=36;vsEv('txt','能量不足 '+Math.floor(f.energy)+'/100',f.x,f.y-vsVH(f)-10,'#94a3b8',6.8);vsEv('sfx','tick');}
   }
   if(f.buf.d>0&&!f.onGround&&!f.flying&&f.y<GY-14){f.buf.d=0;vsDoPound(f);return;}
   if(f.buf.k>0){
     if(f.kcd<=0){f.buf.k=0;if(o&&!o.dead&&C.id!=='amj')f.face=o.x>=f.x?1:-1;vsDoK(f,o,i);f.kcdMax=Math.max(1,f.kcd);return;}
-    else if(i.p.web&&f.cdMsgT<=0&&(vs.mode==='online'||f.side===0)){f.cdMsgT=30;vsEv('txt','K 冷却 '+(f.kcd/60).toFixed(1)+'s',f.x,f.y-vsVH(f)-10,'#94a3b8',6.5);}
+    else if(i.p.web&&f.cdMsgT<=0&&showTip){f.cdMsgT=30;vsEv('txt','K 冷却 '+(f.kcd/60).toFixed(1)+'s',f.x,f.y-vsVH(f)-10,'#94a3b8',6.5);}
   }
   if(f.buf.j>0){f.buf.j=0;if(o&&!o.dead&&!mx)f.face=o.x>=f.x?1:-1;vsDoJ(f,o,i);return;}
 }
@@ -2365,9 +2382,10 @@ function vsDrawFighter(f){
     const vh=vsVH(f),topY=sy-vh,nearHud=topY-15<40;
     const pTagY=nearHud?sy+10:topY-6,stTagY=nearHud?sy+18:topY-14;
     txt(f.side===0?'P1':'P2',sx,pTagY,6,pCol);
-    if(f.st.poop>0){ctx.strokeStyle='#22c55e';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(sx,sy-vh*.5,20,0,Math.PI*2*(f.st.poop/90));ctx.stroke();}
+    if(f.st.poop>0){ctx.strokeStyle='#22c55e';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(sx,sy-vh*.5,20,0,Math.PI*2*(f.st.poop/60));ctx.stroke();}
     if(f.st.charm>0)txt('♥  ♥',sx,Math.max(42,topY-15)+Math.sin(frame/5)*2,9,'#f43f5e');
     const tags=[];
+    if(f.act&&f.act.id==='L')tags.push('霸体');
     if(f.giant>0)tags.push('巨人 '+(f.giant/60).toFixed(1)+'s');
     if(f.tiny)tags.push('微缩');
     if(f.flying)tags.push('飞行锁敌');
@@ -2376,10 +2394,11 @@ function vsDrawFighter(f){
     if(f.st.poison>0)tags.push('中毒');
     if(f.st.slow>0)tags.push('减速');
     if(f.st.weak>0)tags.push('弱化×'+f.st.weak);
-    if(f.st.vuln>0)tags.push('易伤+40%');
+    if(f.st.vuln>0)tags.push('易伤+35%');
     if(f.st.stun>0)tags.push('眩晕');
     if(tags.length)txt(tags.slice(0,2).join('·'),sx,stTagY,5.8,f.giant>0?'#38bdf8':f.st.poison>0||f.st.poop>0?'#4ade80':'#f472b6');
-    if(f.grab&&f.grab.mode==='mash')txt('狂按 J 赔! ×'+f.grab.hits,sx,Math.max(42,topY-22),7.5,frame%8<4?'#fde047':'#4ade80');
-    if(f.grabbedBy>=0)txt('连按方向/J挣脱!',sx,Math.max(42,topY-22),6.5,'#7dd3fc');
+    const p2Loc=vs&&vs.mode==='local'&&f.side===1;
+    if(f.grab&&f.grab.mode==='mash')txt((p2Loc?'狂按小键盘1赔! ×':'狂按 J 赔! ×')+f.grab.hits,sx,Math.max(42,topY-22),7.5,frame%8<4?'#fde047':'#4ade80');
+    if(f.grabbedBy>=0)txt(p2Loc?'连按方向/小键盘1挣脱!':'连按方向/J挣脱!',sx,Math.max(42,topY-22),6.5,'#7dd3fc');
   }
 }
